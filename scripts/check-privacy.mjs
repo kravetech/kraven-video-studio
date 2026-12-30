@@ -3,7 +3,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 
-export const sourceDirs = new Set(['src','scripts','examples','presets','installer','tests','docs','.claude','.github']);
+export const sourceDirs = new Set(['src','scripts','examples','presets','installer','tests','docs','.claude','.agents','.github']);
 export const sourceNames = new Set(['INSTALL.md','README.md','AGENTS.md','CLAUDE.md','ARCHITECTURE.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','CONTRIBUTING.md','SECURITY.md','.gitattributes','.gitignore','package.json','pnpm-lock.yaml','pnpm-workspace.yaml','tsconfig.json','remotion.config.ts','Install.ps1','Install.cmd','Start-Video-Studio.ps1','Start-Video-Studio.cmd','LICENSE','NOTICE','SOURCE-MANIFEST.json']);
 const localDirs = new Set(['node_modules','.studio','workspace','public','out','.git']);
 const forbidden = /(^|\/)(node_modules|\.studio|workspace|public|out|\.git)(\/|$)|^docs\/reports\/|^\.claude\/settings(?:\.local)?\.json$|(^|\/)\.env(?:\.|$)|(^|\/)studio\.local\.json$|\.(mp4|mov|mkv|webm|wav|mp3|m4a|srt|bin|gguf|exe|dll|zip|7z|pem|key|pfx|p12|log|sqlite|db)$/i;
@@ -38,7 +38,7 @@ export function scanSource(root) {
     walk(root);
   }
   for(const rel of files) {
-    if(rel.includes('..')||path.isAbsolute(rel)||forbidden.test(rel)||(!sourceDirs.has(rel.split('/')[0])&&!sourceNames.has(rel))) {
+    if(rel.includes('..')||path.isAbsolute(rel)||forbidden.test(rel)||(rel.startsWith('.agents/')&&!rel.startsWith('.agents/skills/'))||(!sourceDirs.has(rel.split('/')[0])&&!sourceNames.has(rel))) {
       findings.push({file:rel,reason:'non-public source path'}); continue;
     }
     let link=false,current=root;

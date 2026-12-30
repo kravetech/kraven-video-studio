@@ -9,7 +9,8 @@ $env:WHISPER_CLI = $studioConfig.tools.whisper
 $env:WHISPER_MODEL = $studioConfig.tools.model
 $env:WHISPER_VAD_MODEL = $studioConfig.tools.vad
 $env:STUDIO_CONFIG = $studioConfigPath
-$env:KRAVEN_PROTECTED_ROOTS = $studioConfig.workspace.raw
+# Main raw folder plus any optional extra raw folders (workspace.rawExtra), all read-only.
+$env:KRAVEN_PROTECTED_ROOTS = (@($studioConfig.workspace.raw) + @($studioConfig.workspace.rawExtra) | Where-Object { $_ }) -join ';'
 $env:REMOTION_BROWSER_EXECUTABLE = $null
 $env:DISABLE_AUTOUPDATER = '1'
 $studioBin = Join-Path $studioRoot '.studio/bin'

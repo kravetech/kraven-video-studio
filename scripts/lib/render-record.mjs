@@ -4,6 +4,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { sha256File } from './package.mjs';
 import { checkSound } from './sfx.mjs';
+import { soundFiles } from '../../src/edit/sounds.ts';
 
 export const renderRecordPath = video => video.replace(/\.mp4$/i, '') + ' - render.json';
 
@@ -18,8 +19,7 @@ export function renderInputs({ master, captions, edit }) {
   const inputs = { master: snapshotFile(master), captions: snapshotFile(captions) };
   if (edit) {
     inputs.edit = snapshotFile(edit);
-    const cues = JSON.parse(readFileSync(edit, 'utf8')).sfx ?? [];
-    for (const sound of new Set(cues.map(cue => cue.sound))) inputs[`sound:${sound}`] = snapshotFile(checkSound(sound));
+    for (const sound of soundFiles(JSON.parse(readFileSync(edit, 'utf8')))) inputs[`sound:${sound}`] = snapshotFile(checkSound(sound));
   }
   const code = ['src', 'scripts'].flatMap(root => readdirSync(root, { recursive: true, withFileTypes: true })
     .filter(entry => entry.isFile() && (root === 'src' || entry.name.endsWith('.mjs')))

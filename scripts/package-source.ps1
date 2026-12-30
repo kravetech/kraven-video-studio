@@ -11,7 +11,7 @@ if (Test-Path -LiteralPath $OutputPath) { throw 'Output archive already exists. 
 # Privacy checks also run independently of archive creation.
 & node (Join-Path $root 'scripts/check-privacy.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'Source privacy check failed.' }
-$roots=@('src','scripts','examples','presets','installer','tests','docs','.claude','.github')
+$roots=@('src','scripts','examples','presets','installer','tests','docs','.claude','.agents/skills','.github')
 $names=@('INSTALL.md','README.md','AGENTS.md','CLAUDE.md','ARCHITECTURE.md','CHANGELOG.md','THIRD_PARTY_NOTICES.md','CONTRIBUTING.md','SECURITY.md','.gitattributes','.gitignore','package.json','pnpm-lock.yaml','pnpm-workspace.yaml','tsconfig.json','remotion.config.ts','Install.ps1','Install.cmd','Start-Video-Studio.ps1','Start-Video-Studio.cmd')
 $names+=@('LICENSE','NOTICE')
 $files=@()

@@ -1,4 +1,4 @@
-# Known issues — 1.0.0
+# Known issues — 1.2.0
 
 This baseline retains the reviewed stable runtime and pinned Zod 4.6.6. Prior implementation acceptance is scoped in [validation](VALIDATION.md); a fresh repository does not expand platform or hardware support. The schema-utils 4.8.1 / webpack 5.105.0 peer-range warning remains unchanged. Do not upgrade unrelated dependencies merely to suppress it.
 
@@ -14,7 +14,15 @@ This baseline retains the reviewed stable runtime and pinned Zod 4.6.6. Prior im
 - After a real Studio Ctrl+C, the pnpm wrapper can return exit code 1 even when the owned job records `cancelled` with exit 0, workers stop and session cache is removed. Automation must preserve the wrapper result and inspect lifecycle evidence; do not treat every nonzero exit as a successful cancellation.
 - Automatic cleanup runs on supported launches, not on a background schedule. The size threshold warns only. Active sessions and retained diagnostic jobs may exceed it; `out` test/render results are durable outputs and are not managed cache.
 
-## Observed initial installation-smoke failure
+## Windows Node crash mitigation in 1.0.1
+
+The prior Node 24.15.0 pin has the Windows shutdown race tracked by [nodejs/node#56645](https://github.com/nodejs/node/issues/56645), fixed by [#61999](https://github.com/nodejs/node/pull/61999) and backported in Node 24.20.0. The patch pins Node 24.22.2 in installer and CI; Doctor rejects a mismatched configured runtime and preflight requires Node 24.20.0 or newer within Node 24. Keep the pinned runtime rather than disabling JIT or suppressing a native failure.
+
+A synthetic local redirect/fetch-rejection shutdown probe reproduced the native libuv assertion and exit 0xC0000409 in 30/30 trials on 24.15.0; 24.22.2 passed 30/30. The earlier smoke incident has no symbolized dump, so linking that specific event to this race remains an inference. The runtime update fixes the independently reproduced defect; it does not establish that every native failure has the same cause. Smoke phase and runtime checkpoints now survive failed jobs. New crashes still require investigation, not blind retries.
+
+Existing render records fingerprint scripts and package metadata. This code/version update makes pre-patch render provenance stale: render and validate again before re-releasing those packages. Historical recordings, transcript/sync/editorial review files and prior deliverables are preserved; no approval is reissued by the patch.
+
+## Historical initial installation-smoke failure (1.0.0)
 
 One initial setup attempt on the tested Windows x64 machine ended with `Command failed (-1073740791): node.exe` (`0xC0000409`) during synthetic smoke rendering. The cause is unknown and no fix is claimed. A subsequent investigation reported 35 successful attempts (32 cold and three warm); this does not establish a general failure rate or prove the problem cannot recur, including in a real render.
 

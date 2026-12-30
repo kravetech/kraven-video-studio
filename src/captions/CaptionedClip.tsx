@@ -6,6 +6,7 @@ import { z } from "zod";
 import { type Callout, calloutSchema, TechnicalCallouts } from "../callouts/TechnicalCallouts";
 import { broll, color, font, formats, VIDEO_DENSITY as D } from "../design-system";
 import { assertEnhancementTimeline } from "../edit/timing";
+import { lookNames } from "../broll/looks";
 import { assertCardTiming } from "../broll/validation";
 import { type BrollCue, brollCueSchema, BrollCutaways, type Sfx, sfxSchema, SoundEffects, useCutawayActive, type Zoom, ZoomedVideo, zoomSchema } from "../edit/Enhancements";
 import { profileForSize } from "../profiles";
@@ -17,12 +18,17 @@ export const captionedClipSchema = z.object({
   videoSrc: z.string(),
   captionsSrc: z.string(),
   // Optional edit file: technical callouts plus optional B-roll cutaways, zooms
-  // and sound effects ({ callouts, broll, zooms, sfx }).
+  // and sound effects ({ callouts, broll, brollLook, zooms, sfx }).
   calloutsSrc: z.string().optional(),
   // Renders an unreviewed transcript with a visible label. Never for publishing.
   previewUnreviewed: z.boolean(),
   // Output frame rate; match the source (e.g. 59.94 for 60000/1001 footage). Default 30.
   fps: z.number().positive().optional(),
+  // Default effect gains are calibrated against a voice at the house target.
+  // When the voice was left at its recorded level, the render passes the
+  // factor that keeps them at the same balance (rawVoiceSfxScale). Explicit
+  // cue volumes are never rescaled.
+  sfxScale: z.number().positive().max(16).optional(),
 });
 
 type CaptionFile = {
@@ -61,7 +67,7 @@ export const calculateCaptionedClipMetadata: CalculateMetadataFunction<Props> = 
   const [meta, file, edit] = await Promise.all([
     getVideoMetadata(staticFile(props.videoSrc)),
     fetch(staticFile(props.captionsSrc)).then((r) => r.json() as Promise<CaptionFile>),
-    props.calloutsSrc ? fetch(staticFile(props.calloutsSrc)).then((r) => r.json() as Promise<{ callouts?: unknown; broll?: unknown; zooms?: unknown; sfx?: unknown }>) : null,
+    props.calloutsSrc ? fetch(staticFile(props.calloutsSrc)).then((r) => r.json() as Promise<{ callouts?: unknown; broll?: unknown; brollLook?: unknown; zooms?: unknown; sfx?: unknown }>) : null,
   ]);
   // Design-system rule: never render final captions unless human approval
   // matches this exact text and timing.
@@ -80,9 +86,11 @@ export const calculateCaptionedClipMetadata: CalculateMetadataFunction<Props> = 
     throw new Error(`${profile.id} captions and callouts are not designed yet. For a labeled preview, pass previewUnreviewed: true.`);
   }
   const callouts = z.array(calloutSchema).parse(edit?.callouts ?? []);
-  const brollCues = z.array(brollCueSchema).parse(edit?.broll ?? []);
+  // One look for the whole edit; a card may still name its own.
+  const brollLook = z.enum(lookNames).optional().parse(edit?.brollLook);
+  const brollCues = z.array(brollCueSchema).parse(edit?.broll ?? []).map((cue) => ({ ...cue, look: cue.look ?? brollLook }));
   // Plain errors retain actionable messages across the render-browser boundary.
-  for (const cue of brollCues) assertCardTiming(cue, broll.timing, broll.motion.clock);
+  for (const cue of brollCues) assertCardTiming(cue, broll.timing);
   const zooms = z.array(zoomSchema).parse(edit?.zooms ?? []);
   const sfx = z.array(sfxSchema).parse(edit?.sfx ?? []);
   const fps = props.fps ?? formats.vertical.fps;
@@ -97,14 +105,14 @@ export const calculateCaptionedClipMetadata: CalculateMetadataFunction<Props> = 
   };
 };
 
-export const CaptionedClip: React.FC<Props> = ({ videoSrc, captions, callouts, brollCues, zooms, sfx, reviewed, state, graphicsDraft }) => {
+export const CaptionedClip: React.FC<Props> = ({ videoSrc, captions, callouts, brollCues, zooms, sfx, sfxScale, reviewed, state, graphicsDraft }) => {
   const cutaway = useCutawayActive(brollCues ?? []);
   const label = !reviewed ? PREVIEW_LABEL[state ?? "needs-review"] : graphicsDraft ? "Graphics not designed for this format · preview only" : null;
   return (
     <AbsoluteFill>
       <ZoomedVideo src={videoSrc} zooms={zooms ?? []} />
       {brollCues?.length ? <BrollCutaways cues={brollCues} /> : null}
-      {sfx?.length ? <SoundEffects cues={sfx} /> : null}
+      {sfx?.length || brollCues?.some((cue) => cue.sound) ? <SoundEffects cues={sfx ?? []} cards={brollCues} scale={sfxScale} /> : null}
       {callouts?.length && !cutaway ? <TechnicalCallouts callouts={callouts} /> : null}
       {captions && !cutaway ? <TalkingHeadCaptions captions={captions} /> : null}
       {label ? (

@@ -1,11 +1,12 @@
 {
   "name": "kraven-video-studio",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "private": true,
   "description": "AI-assisted video production toolkit. You shoot. AI edits. You approve.",
   "type": "module",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
+    "review": "node scripts/review.mjs",
     "dev": "node scripts/start-studio.mjs",
     "sync:ds": "node scripts/sync-design-system.mjs",
     "broll": "node scripts/render-broll.mjs",
@@ -18,6 +19,7 @@
     "captions:approve-sync": "node scripts/mark-sync-reviewed.mjs",
     "captions:srt": "node scripts/captions-to-srt.mjs",
     "render:final": "node scripts/render-final.mjs",
+    "render:preview": "node scripts/render-preview.mjs",
     "cover": "node scripts/make-cover.mjs",
     "cover:frames": "node scripts/cover-frames.mjs",
     "typecheck": "tsc --noEmit",
@@ -34,12 +36,16 @@
     "sfx": "node scripts/make-sfx.mjs",
     "test:media": "node tests/run.mjs media --enhancements",
     "check:cuts": "node scripts/check-cut-edges.mjs",
+    "cuts:sheet": "node scripts/cut-edge-sheets.mjs",
+    "noise:assess": "node scripts/assess-noise.mjs",
     "takes:review": "node scripts/review-takes.mjs",
+    "framing:review": "node scripts/review-framing.mjs",
     "pacing:review": "node scripts/review-pacing.mjs",
     "check:privacy": "node scripts/check-privacy.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
     "version:check": "node scripts/version.mjs --check",
     "version:set": "node scripts/version.mjs --set",
+    "test:sync": "node tests/run.mjs --entry tests/card-sync-media.mjs",
     "test:studio": "node tests/run.mjs studio",
     "test:storage": "node tests/run.mjs storage",
     "test:storage:installer": "node tests/run.mjs storage-installer",
@@ -70,7 +76,7 @@
   },
   "license": "Apache-2.0",
   "engines": {
-    "node": "24.x"
+    "node": ">=24.20.0 <25"
   },
   "displayName": "Kraven Video Studio",
   "tagline": "You shoot. AI edits. You approve.",

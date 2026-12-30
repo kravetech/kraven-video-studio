@@ -1,8 +1,10 @@
 import { frameRate } from './lib/frame-rate.mjs';
-import { AUDIO_STANDARD, loudnormFilter } from '../src/audio/standard.ts';
+import { AUDIO_STANDARD, loudnormFilter, masterAudioVerdict } from '../src/audio/standard.ts';
 import { analyzeCuts } from './lib/cut-qc.mjs';
 import { ensureSafeOutput } from './lib/guard.mjs';
-import { takeForEdit, assertCurrent } from './lib/editorial-review.mjs';
+import { takeForEdit, assertCurrent, framingForEdit } from './lib/editorial-review.mjs';
+import { candidateForSegment, resolveSegmentFraming } from './lib/framing.mjs';
+import { loudnessPlan } from './lib/voice-policy.mjs';
 // Assembles a profile-sized master from a raw recording and an edit file:
 // cuts snapped to the quietest nearby audio, internal pauses tightened into
 // natural jump cuts (alternating a subtle punch-in to hide them), global color
@@ -30,7 +32,30 @@ const src = edit.source;
 console.log("Preflight:");
 const inspected = preflight(edit, { editPath, outPath, force: args.includes("--force") });
 if (!report(inspected)) process.exit(1);
+// Settled before any media work: the owner's voice policy can refuse this edit.
+const loudness = loudnessPlan(edit);
 const takeResult=takeForEdit(edit);
+// Framing: either one anchor for the whole source (the edit's own framing) or
+// a reviewed anchor per shot from a framing review. A shot still marked
+// "review" renders on its measured proposal and keeps the master a preview.
+const unresolvedFraming = [];
+let framingResult = null;
+let framingForSegment = () => edit.framing;
+if (edit.framingReview || edit.framingDecisions) {
+  framingResult = framingForEdit(edit);
+  const review = JSON.parse(readFileSync(edit.framingReview, "utf8").replace(/^﻿/, ""));
+  const decided = new Map(JSON.parse(readFileSync(edit.framingDecisions, "utf8").replace(/^﻿/, "")).decisions.map((d) => [d.id, d]));
+  const perSegment = edit.segments.map((segment) => {
+    const candidate = candidateForSegment(review.candidates, segment);
+    const decision = decided.get(candidate.id);
+    if (decision?.decision === "review") {
+      unresolvedFraming.push(candidate.id);
+      return candidate.proposed ?? { mode: "fill", x: 0.5 };
+    }
+    return resolveSegmentFraming(candidate, decision);
+  });
+  framingForSegment = (index) => perSegment[index];
+}
 // Output size comes from the edit's profile (default vertical-1080).
 const profile = profileFor(edit.profile);
 const W = profile.width;
@@ -77,7 +102,7 @@ const snap = (sec, before, after) => {
 
 // ---- Build sub-clips ------------------------------------------------------
 const clips = [];
-for (const seg of edit.segments) {
+for (const [segmentIndex, seg] of edit.segments.entries()) {
   // Snap windows [before, after] in seconds; narrow them where a neighbouring
   // word sits close to the cut so it cannot leak in.
   const [inBefore, inAfter] = seg.snapIn ?? [0.2, 0.12];
@@ -129,7 +154,7 @@ for (const seg of edit.segments) {
   let from = inS;
   [...kept, [outS, null]].forEach(([a, b], i) => {
     if (i > 0 && seg.alternate && a - from >= 1.2) zoom = zoom === base ? alt : base;
-    clips.push({ label: seg.label, in: +from.toFixed(3), out: +a.toFixed(3), zoom });
+    clips.push({ label: seg.label, segment: segmentIndex, in: +from.toFixed(3), out: +a.toFixed(3), zoom });
     from = b;
   });
 }
@@ -147,9 +172,10 @@ clips.forEach((c, i) => {
   const cropH = Math.round(H / z / 2) * 2;
   // Punch-ins keep the face in frame: centered horizontally, biased upward.
   const crop = z === 1 ? "" : `,crop=${cropW}:${cropH}:${(W - cropW) / 2}:${Math.round((H - cropH) * (edit.punchY ?? 0.38))},scale=${W}:${H}:flags=lanczos`;
-  // Aspect ratio is always preserved: fill (crop at the framing anchor) or fit
-  // (letterbox). Never a plain scale, which would stretch other shapes.
-  parts.push(`[${i}:v]${framingFilter(W, H, edit.framing)}${crop},fps=${FPS},setsar=1,setpts=PTS-STARTPTS[v${i}]`);
+  // Aspect ratio is always preserved: fill (crop at this shot's reviewed
+  // anchor) or fit (letterbox). Never a plain scale, which would stretch
+  // other shapes.
+  parts.push(`[${i}:v]${framingFilter(W, H, framingForSegment(c.segment))}${crop},fps=${FPS},setsar=1,setpts=PTS-STARTPTS[v${i}]`);
   const d = +(c.out - c.in).toFixed(3);
   // The last word fades out softly (tail.fadeMs) instead of a click-proof 12 ms cut.
   const outFade = i === clips.length - 1 && edit.tail?.fadeMs ? edit.tail.fadeMs / 1000 : 0.012;
@@ -169,11 +195,31 @@ run(["-v", "error", "-y", ...inputs, "-filter_complex", parts.join(";"), "-map",
   "-c:v", "libx264", "-preset", "slow", "-crf", "16", "-c:a", "pcm_s16le", "-movflags", "+faststart", stage1.replace(/\.mp4$/, ".mov")]);
 
 // Two-pass voice normalization uses the same house profile as final validation.
-const m = run(["-hide_banner", "-i", stage1.replace(/\.mp4$/, ".mov"), "-af", loudnormFilter(), "-f", "null", "-"]).stderr;
-const j = JSON.parse(m.slice(m.lastIndexOf("{"), m.lastIndexOf("}") + 1));
+// An owner who levels the voice by hand skips it, either for every edit
+// (studio.local.json audio.voice "raw") or for one
+// (`"loudness": { "normalize": false, "reason": "..." }`). The master is still
+// measured below and its level recorded in the cut list; validation then
+// reports that level instead of enforcing the target, and still enforces the
+// true-peak ceiling.
+const normalize = loudness.normalize;
+let j = { input_i: "unchanged (normalization skipped)" };
+if (normalize) {
+  const m = run(["-hide_banner", "-i", stage1.replace(/\.mp4$/, ".mov"), "-af", loudnormFilter(), "-f", "null", "-"]).stderr;
+  j = JSON.parse(m.slice(m.lastIndexOf("{"), m.lastIndexOf("}") + 1));
+}
 run(["-v", "error", "-y", "-i", stage1.replace(/\.mp4$/, ".mov"), "-c:v", "copy",
-  "-af", loudnormFilter(j),
+  ...(normalize ? ["-af", loudnormFilter(j)] : loudness.trimDb !== undefined ? ["-af", `volume=${loudness.trimDb}dB`] : []),
   "-c:a", "aac", "-b:a", "192k", "-ar", String(AUDIO_STANDARD.sampleRate), "-movflags", "+faststart", outPath]);
+if (!normalize) console.log(`Voice normalization skipped: ${loudness.reason}`);
+if (!normalize && loudness.trimDb !== undefined) console.log(`Plain trim ${loudness.trimDb} dB (no compression or limiting): ${loudness.trimReason}`);
+// Measured before the cut list is written, so the list can carry the level the
+// effects are balanced against and cut QC hashes the final list.
+const ebu = (filter) => {
+  const log = run(["-nostats", "-i", outPath, "-af", filter ? `${filter},ebur128=peak=true` : "ebur128=peak=true", "-f", "null", "-"]).stderr;
+  const summary = log.slice(log.lastIndexOf("Summary:"));
+  return { lufs: parseFloat(summary.match(/I:\s+(-?[\d.]+) LUFS/)?.[1]), peak: parseFloat(summary.match(/Peak:\s+(-?[\d.]+) dBFS/)?.[1]) };
+};
+const whole = ebu();
 
 // ---- Records: refined cut list and CMX3600 EDL -----------------------------
 const tc = (sec) => {
@@ -196,13 +242,35 @@ writeFileSync(`${base}.edl`, edl.join("\n"));
 // the arithmetic sum, and package validation checks the final against it.
 const masterDurationSec = +parseFloat(spawnSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", outPath], { encoding: "utf8" }).stdout).toFixed(3);
 assertCurrent(takeResult.inputs);
-writeFileSync(`${base}.cuts.json`, JSON.stringify({ source: src, takeReview:edit.takeReview, takeDecisions:edit.takeDecisions, fps: FPS, silentDb: +silentDb.toFixed(1), clips, tailHoldSec: hold, durationSec: +(rec + hold).toFixed(3), masterDurationSec }, null, 2));
+if (framingResult) assertCurrent(framingResult.inputs);
+writeFileSync(`${base}.cuts.json`, JSON.stringify({ source: src, takeReview:edit.takeReview, takeDecisions:edit.takeDecisions, framingReview:edit.framingReview, framingDecisions:edit.framingDecisions, framing: framingResult ? clips.map((c) => ({ segment: c.segment + 1, ...framingForSegment(c.segment) })).filter((f, i, all) => i === all.findIndex((x) => x.segment === f.segment)) : edit.framing, fps: FPS, silentDb: +silentDb.toFixed(1), loudness: normalize ? { normalized: true, targetLufs: AUDIO_STANDARD.targetLufs } : { normalized: false, reason: loudness.reason, policy: loudness.policy, ...(loudness.trimDb !== undefined ? { trimDb: loudness.trimDb, trimReason: loudness.trimReason } : {}), measuredLufs: whole.lufs }, clips, tailHoldSec: hold, durationSec: +(rec + hold).toFixed(3), masterDurationSec }, null, 2));
 const qc=analyzeCuts(`${base}.cuts.json`,{reviewPath:edit.cutReview});
 ensureSafeOutput(`${base}.cut-qc.json`,{sources:[src,editPath,`${base}.cuts.json`,edit.cutReview].filter(Boolean),force:args.includes('--force')});
 writeFileSync(`${base}.cut-qc.json`,JSON.stringify(qc,null,2)+'\n');
 console.log(`Cut QC: ${qc.status}; ${qc.coverage.analyzed}/${qc.coverage.totalEdges} edges analyzed, ${qc.coverage.sourceBoundaries} file boundaries, ${qc.coverage.contiguous} contiguous edges.`);
 if(qc.status!=='pass') {console.error(`Master retained for preview. Correct/listen to ${qc.unresolved.join(', ')} and rerun cut QC. No automatic listening approval.`);process.exitCode=1;}
-console.log(`${clips.length} clips, ${rec.toFixed(1)} s -> ${outPath} (loudness ${j.input_i} -> ${AUDIO_STANDARD.targetLufs} LUFS; pause threshold ${silentDb.toFixed(1)} dB)`);
+if(unresolvedFraming.length) {console.error(`Master retained for preview: framing still unresolved for ${unresolvedFraming.join(', ')}. Those shots rendered on their measured proposal, which nobody has accepted. Record a decision and assemble again.`);process.exitCode=1;}
+if(framingResult) console.log(`Framing: ${framingResult.candidates} reviewed shots (${framingResult.status}).`);
+// The delivered mix is measured above rather than assumed from the
+// normalization target. Package validation rejects on these same numbers, and
+// finding out at that gate costs a full final render first. The head/rest
+// split runs only when the peak is over the ceiling, so a compliant master
+// pays for one decode.
+let head, rest;
+// atrim, not -ss: seeking misreports the first frames, which is the exact
+// window being attributed when the opening second is the part over.
+if (whole.peak > AUDIO_STANDARD.maximumTruePeakDb && masterDurationSec > 1.5) {
+  head = ebu("atrim=0:1,asetpts=PTS-STARTPTS");
+  rest = ebu("atrim=1,asetpts=PTS-STARTPTS");
+}
+const mix = masterAudioVerdict({ integratedLufs: whole.lufs, truePeakDb: whole.peak, headTruePeakDb: head?.peak, restTruePeakDb: rest?.peak, ownerMixed: !normalize });
+if (!normalize) console.log(`Voice left at its recorded level for the owner's mix: ${whole.lufs} LUFS (house target ${AUDIO_STANDARD.targetLufs}); default effects will be balanced to it.`);
+console.log(`${clips.length} clips, ${rec.toFixed(1)} s -> ${outPath} (loudness ${j.input_i} -> ${whole.lufs} LUFS, true peak ${whole.peak} dBTP; pause threshold ${silentDb.toFixed(1)} dB)`);
+if (!mix.ok) {
+  console.error(`Master retained for inspection, but it may not be delivered: ${mix.problems.join("; ")}.`);
+  if (mix.hint) console.error(mix.hint);
+  process.exitCode = 1;
+}
 } finally {
   // Only this invocation's exact mkdtemp directory is removed.
   const parent = path.dirname(path.resolve(outPath));

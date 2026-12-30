@@ -1,7 +1,8 @@
 import './isolate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cutawayActive, cutawayFrames, zoomScaleAt, assertEnhancementTimeline } from '../src/edit/timing.ts';
+import { cutawayActive, cutawayFrames, zoomScaleAt, zoomShift, assertEnhancementTimeline } from '../src/edit/timing.ts';
+import { assertCardContent } from '../src/broll/validation.ts';
 
 const timing = { inMs: 700, holdMs: 2200, outMs: 450 };
 const linear = value => value;
@@ -38,4 +39,27 @@ test('enhancement timelines reject overlaps and events outside the video', () =>
   assert.throws(() => assertEnhancementTimeline({ ...empty, broll: [{ atMs: 0 }, { atMs: 1000 }] }, 30, 180, timing), /overlap/);
   assert.throws(() => assertEnhancementTimeline({ ...empty, zooms: [{ atMs: 0, durationMs: 1000, scale: 1.1 }, { atMs: 500, durationMs: 1000, scale: 1.1 }] }, 30, 180, timing), /overlap/);
   assert.throws(() => assertEnhancementTimeline({ ...empty, sfx: [{ atMs: 5900, sound: 'whoosh' }] }, 30, 180, timing), /outside/);
+});
+
+test('aimed zooms move the point toward the target and never expose the picture edge', () => {
+  for (const [x, y] of [[0, 0], [1, 1], [0.3, 0.56], [0.5, 0.4], [0.05, 0.9]]) {
+    assert.deepEqual(zoomShift(1, x, y), { x: 0, y: 0 });
+    for (const scale of [1.2, 1.6, 2]) {
+      const shift = zoomShift(scale, x, y);
+      for (const [name, point, goal] of [['x', x, 0.5], ['y', y, 0.4]]) {
+        assert.ok(shift[name] <= 0 && shift[name] + scale >= 1 - 1e-9);
+        assert.ok(Math.abs(point * scale + shift[name] - goal) <= Math.abs(point - goal) * scale + 1e-9);
+      }
+    }
+  }
+  const centred = zoomShift(1.6, 0.45, 0.5);
+  assert.ok(Math.abs(0.45 * 1.6 + centred.x - 0.5) < 1e-9 && Math.abs(0.5 * 1.6 + centred.y - 0.4) < 1e-9);
+});
+
+test('card icons need a known name for every part on a supported card', () => {
+  assert.doesNotThrow(() => assertCardContent({ variant: 'steps', primary: 'Memory → Handoff', icons: ['save', 'handoff'] }));
+  assert.doesNotThrow(() => assertCardContent({ variant: 'keyword', primary: 'SAVE POINT', icons: ['bookmark'] }));
+  assert.throws(() => assertCardContent({ variant: 'steps', primary: 'Memory → Handoff', icons: ['save'] }), /one per part/);
+  assert.throws(() => assertCardContent({ variant: 'keyword', primary: 'SAVE POINT', icons: ['rocket'] }), /use names/);
+  assert.throws(() => assertCardContent({ variant: 'stat', primary: '50%', icons: ['check'] }), /supported on/);
 });

@@ -2,9 +2,9 @@
 
 **You shoot. AI edits. You approve.**
 
-Canonical installation instructions for people and AI assistants. Version **1.0.0** includes pinned Zod 4.6.6, managed render storage and configurable automatic cleanup; review the [known issues](docs/KNOWN-ISSUES.md) before installation. Supported installer target: **Windows x64, 64-bit Windows PowerShell 5.1 or later**. Do not assume macOS/Linux installer support.
+Canonical installation instructions for people and AI assistants. Version **1.2.0** includes pinned Zod 4.6.6, managed render storage and configurable automatic cleanup; review the [known issues](docs/KNOWN-ISSUES.md) before installation. Supported installer target: **Windows x64, 64-bit Windows PowerShell 5.1 or later**. Do not assume macOS/Linux installer support.
 
-Use the official v1.0.0 source-installer archive and its published checksum in a separate application folder, or the exact source commit recorded in release notes. Production cutover requires the workflow acceptance below.
+This version includes Interactive Review Studio and pins Node 24.22.2. Previously published v1.0.0 archives do not contain the Windows runtime fix. Use an independently reviewed snapshot containing the patch in a separate application folder; do not claim a new release identity from an older archive or prompt. Production cutover requires the workflow acceptance below.
 
 ## 1. Get a reviewed source snapshot
 

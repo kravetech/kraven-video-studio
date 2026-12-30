@@ -36,17 +36,18 @@ const tone = (samples, start, end, frequency) => {
   return 2*Math.hypot(real,imaginary)/total;
 };
 
-export function measureEnhancements({video,master,width,height}) {
-  // Caption bands must be blank on the first/last frame of the white card.
+// sfxScale: the factor the render applied to default effect gains (a raw voice).
+export function measureEnhancements({video,master,width,height,sfxScale=1}) {
+  // Caption bands must show only the card's soft light ground on its first and last frame.
   // The deliberately fractional cue starts at 2241 ms -> frame 67 at 30 fps.
-  const boundaryWhiteness=[];
+  const boundaryClear=[];
   for(const frame of [67,137]) {
     const band=pixels(video,frame,`crop=iw:ih*0.35:0:ih*0.65,scale=128:64`);
-    let white=0;
-    for(let i=0;i<band.length;i+=3) if(band[i]>245&&band[i+1]>245&&band[i+2]>245) white++;
-    const fraction=white/(band.length/3);
+    let clear=0;
+    for(let i=0;i<band.length;i+=3) if(Math.min(band[i],band[i+1],band[i+2])>215&&Math.max(band[i],band[i+1],band[i+2])<249) clear++;
+    const fraction=clear/(band.length/3);
     assert.ok(fraction>0.99,`Caption/card boundary at frame ${frame} is not clear: ${fraction}`);
-    boundaryWhiteness.push({frame,fraction});
+    boundaryClear.push({frame,fraction});
   }
   // Compare the rendered central picture with source and expected 1.15x crop;
   // this region avoids caption/callout overlays.
@@ -66,12 +67,12 @@ export function measureEnhancements({video,master,width,height}) {
     assert.ok(mixed>base*5&&mixed>0.0001,`${sound} missing from mix: baseline ${base}, mixed ${mixed}`);
     const cueStart=Math.round(atMs*30/1000)/30;
     const reference=tone(pcm(`public/sfx/${sound}.wav`),start-cueStart,end-cueStart,frequency);
-    const expected=reference*sfxGain(sound),gainRatio=mixed/expected;
-    assert.ok(gainRatio>0.5&&gainRatio<1.5,`${sound} rendered gain differs from the house standard: ratio ${gainRatio}`);
-    effects.push({sound,base,mixed,expectedGain:sfxGain(sound),expectedTone:expected,gainRatio});
+    const gain=sfxGain(sound,undefined,sfxScale),expected=reference*gain,gainRatio=mixed/expected;
+    assert.ok(gainRatio>0.5&&gainRatio<1.5,`${sound} rendered gain differs from the expected ${gain.toFixed(3)} (scale ${sfxScale}): ratio ${gainRatio}`);
+    effects.push({sound,base,mixed,expectedGain:gain,sfxScale,expectedTone:expected,gainRatio});
   }
   assert.ok(rendered.every(Number.isFinite));
   const peak=rendered.reduce((maximum,value)=>Math.max(maximum,Math.abs(value)),0);
   assert.ok(peak<1,`Clipped audio peak: ${peak}`);
-  return {boundaryWhiteness,zoom:{plainError,zoomError},voiceRatio,effects,samplePeak:peak};
+  return {boundaryClear,zoom:{plainError,zoomError},voiceRatio,effects,samplePeak:peak};
 }
