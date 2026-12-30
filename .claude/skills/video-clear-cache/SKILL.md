@@ -5,6 +5,8 @@ description: Inspect Kraven Video Studio render-cache usage and safely remove el
 
 # Video Clear Cache
 
+When resuming an edit after cleanup, return to [Hook and cover choices](../../../docs/WORKFLOW.md#hook-and-cover-choices). Cache-only jobs end with the storage report.
+
 Use this installation's existing storage commands; do not implement another deletion mechanism. Read [render storage](../../../docs/RENDER-STORAGE.md) for lifecycle details. Resolve repository-relative paths from the installed project root.
 
 ## Inspect and clean

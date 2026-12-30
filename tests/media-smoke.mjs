@@ -10,15 +10,19 @@ import { textHash, timingHash } from '../src/captions/review.ts';
 import { sha256File } from '../scripts/lib/package.mjs';
 import { measureEnhancements } from './enhancement-measurements.mjs';
 import { checkBrollMetadata } from './broll-media.mjs';
-import { checkAudioNormalization } from './audio-media.mjs';
+import { checkAudioNormalization, checkMasterPeakGuard } from './audio-media.mjs';
+import { checkNoiseAssessment } from './noise-media.mjs';
 import { checkWorkflowMedia } from './workflow-media.mjs';
 import { syntheticTake, syntheticPacing } from './editorial-media.mjs';
+import { rawVoiceSfxScale } from '../src/audio/standard.ts';
 
 const id = randomUUID();
 const working = path.join(process.env.KVS_TEST_RUN_DIR, `media-inputs-${id}`);
 const output = path.resolve('out', `media-test-${id}`);
 mkdirSync(working, { recursive: true }); mkdirSync(output, { recursive: true });
 const audioNormalization=checkAudioNormalization(output);
+const masterPeakGuard=checkMasterPeakGuard(output);
+const noiseAssessment=checkNoiseAssessment(output);
 const workflowRegressions=checkWorkflowMedia(output);
 const run = (command, args, expected = 0) => {
   const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 });
@@ -50,12 +54,19 @@ if (enhanced) {
   generate(['--force']); assert.equal(sha256File(effect),before);
   console.log('PASS sound assets: generated without shipped WAVs, preserved on rerun, corruption rejected, deterministic regeneration.');
 }
-for (const [profile, name, size] of [['vertical-1080','Portrait','1080x1920'], ['horizontal-1080','Landscape','1920x1080']]) {
-  console.log(`Testing ${profile}: generated source -> assembly -> render -> validate -> release`);
+// The third run is the owner-mixed path: a quiet source under audio.voice "raw"
+// must keep its level, refuse a voice chain, balance default effects to the
+// voice, and still validate and release with the peak ceiling enforced.
+const standardConfig = process.env.STUDIO_CONFIG;
+const rawConfig = path.join(process.env.KVS_TEST_RUN_DIR, `studio.raw-voice-${id}.json`);
+writeFileSync(rawConfig, JSON.stringify({ ...JSON.parse(readFileSync(standardConfig, 'utf8').replace(/^﻿/, '')), audio: { voice: 'raw' } }));
+for (const [profile, name, size, rawVoice] of [['vertical-1080','Portrait','1080x1920',false], ['horizontal-1080','Landscape','1920x1080',false], ['vertical-1080','RawVoice','1080x1920',true]]) {
+  process.env.STUDIO_CONFIG = rawVoice ? rawConfig : standardConfig;
+  console.log(`Testing ${profile}${rawVoice ? ' (raw voice)' : ''}: generated source -> assembly -> render -> validate -> release`);
   const source = path.join(working, `${name}-source.mp4`), master = path.join(working, `${name}-master.mp4`);
   const editPath = path.join(working, `${name}.edit.json`), capPath = path.join(working, `${name}.captions.json`);
   const dir = path.join(output, 'Edited', name); mkdirSync(dir, { recursive: true });
-  run('ffmpeg', ['-v','error','-y','-f','lavfi','-i',`testsrc2=size=${size}:rate=30:duration=${seconds}`,'-f','lavfi','-i',`sine=frequency=440:duration=${seconds}`,'-af','loudnorm=I=-14:TP=-1.5:LRA=11','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-shortest',source]);
+  run('ffmpeg', ['-v','error','-y','-f','lavfi','-i',`testsrc2=size=${size}:rate=30:duration=${seconds}`,'-f','lavfi','-i',`sine=frequency=440:duration=${seconds}`,'-af',rawVoice?'loudnorm=I=-34:TP=-9:LRA=11':'loudnorm=I=-14:TP=-1.5:LRA=11','-c:v','libx264','-preset','ultrafast','-pix_fmt','yuv420p','-c:a','aac','-shortest',source]);
   const words = enhanced ? 'Synthetic media test Keep all words through cutaways and after them' : 'Synthetic media test';
   const edit = { source, profile, title: 'Synthetic pipeline test', pauses: { minMs: 10000 }, segments: [{ label: 'fixture', in: 0, out: seconds, words, zoom: 1, snapIn: [0,0], snapOut: [0,0], tighten: false }], callouts: [{ atMs: 100, durationMs: enhanced?1100:2200, label: 'TEST FIXTURE', term: 'Synthetic media' }], post: { hook: 'Ready to test?', lines: ['Synthetic fixture only.', 'Review every output.'], closing: 'Check before delivery.', hashtags: ['#VideoStudio','#Testing','#Workflow'] } };
   if(enhanced) Object.assign(edit, {
@@ -67,9 +78,20 @@ for (const [profile, name, size] of [['vertical-1080','Portrait','1080x1920'], [
   const missingTake=node('scripts/assemble-cut.mjs',[editPath,master],1);
   assert.match(missingTake.stderr,/Take review is required/);
   Object.assign(edit,syntheticTake(source,working,name,words));
+  if (rawVoice) {
+    writeJson(editPath, { ...edit, voice: 'highpass=f=80:poles=2' });
+    assert.match(node('scripts/assemble-cut.mjs', [editPath, master], 1).stdout, /sets a voice chain/);
+    writeJson(editPath, { ...edit, loudness: { normalize: true } });
+    assert.match(node('scripts/assemble-cut.mjs', [editPath, master], 1).stdout, /asks for loudness normalization/);
+  }
   writeJson(editPath, edit);
   node('scripts/assemble-cut.mjs', [editPath, master]);
   const cuts = JSON.parse(readFileSync(master.replace('.mp4','.cuts.json'),'utf8'));
+  if (rawVoice) {
+    assert.equal(cuts.loudness.normalized, false);
+    assert.equal(cuts.loudness.policy, 'raw');
+    assert.ok(Math.abs(cuts.loudness.measuredLufs - -34) < 1.5, `raw voice level changed: ${cuts.loudness.measuredLufs} LUFS`);
+  } else assert.deepEqual(cuts.loudness, { normalized: true, targetLufs: -16 });
   copyFileSync(master.replace('.mp4','.cuts.json'),path.join(dir,`${name}.cuts.json`));
   copyFileSync(master.replace('.mp4','.edl'),path.join(dir,`${name}.edl`));
   const captions = words.split(' ').map((text,index)=>({text,startMs:300+index*500,endMs:750+index*500,timestampMs:525+index*500,confidence:null}));
@@ -85,7 +107,7 @@ for (const [profile, name, size] of [['vertical-1080','Portrait','1080x1920'], [
   let measurements;
   if(enhanced) {
     const [width,height]=size.split('x').map(Number);
-    measurements=measureEnhancements({video,master,width,height});
+    measurements=measureEnhancements({video,master,width,height,sfxScale:rawVoice?rawVoiceSfxScale(cuts.loudness.measuredLufs):1});
     console.log(`PASS ${profile} rendered effects: aligned card/caption boundaries, zoom crop, continuous audio and all three sound effects.`);
   }
   node('scripts/captions-to-srt.mjs',[capPath,path.join(dir,`${name}.srt`),'--video',video]);
@@ -98,6 +120,9 @@ for (const [profile, name, size] of [['vertical-1080','Portrait','1080x1920'], [
   node('scripts/validate-package.mjs',[dir,'--captions',capPath]);
   const validation=JSON.parse(readFileSync(path.join(dir,'validation.json'),'utf8'));
   assert.equal(validation.result,'pass');
+  const loudnessChecks=validation.checks.filter(c=>c.name.startsWith('audio:')&&/loudness|LUFS/.test(c.name));
+  assert.deepEqual(loudnessChecks.map(c=>c.name),[rawVoice?'audio: loudness left to the owner (voice not normalized)':'audio: -16 LUFS integrated (±1 LU)']);
+  assert.ok(validation.checks.some(c=>c.name.startsWith('audio: true peak')&&c.ok),'the peak ceiling is enforced on every path');
   node('scripts/release.mjs',[dir,'--upload-dir',path.join(output,'For Upload')],1);
   node('scripts/release.mjs',[dir,'--approved-by','Synthetic test fixture','--upload-dir',path.join(output,'For Upload')]);
   const delivered=path.join(output,'For Upload',name,`${name}.mp4`);
@@ -141,8 +166,9 @@ for (const [profile, name, size] of [['vertical-1080','Portrait','1080x1920'], [
     for(const [label,at] of [['zoom',1],['cutaway',3.2],['resumed',4.6]]) run('ffmpeg',['-v','error','-y','-ss',String(at),'-i',video,'-frames:v','1',path.join(dir,`${label}-frame.png`)]);
   }
   run('ffmpeg',['-v','error','-y','-ss','1','-i',video,'-frames:v','1',path.join(dir,'review-frame.png')]);
-  results.push({profile,checks:validation.checks.length,package:dir,videoHash:sha256File(video),releaseHashMatch:true,takeReviewAndPacingEnforced:true,unresolvedPacingRejected:true,missingCutQcRejected:true,unsafeChangedCutsRejected:true,changedCutProvenanceRejected:true,missingApprovalRejected:true,changedCaptionsRejected:true, ...(enhanced?{changedSoundRejected:true,measurements,brollMetadata}:{})});
+  results.push({profile,rawVoice,...(rawVoice?{rawVoiceLufs:cuts.loudness.measuredLufs}:{}),checks:validation.checks.length,package:dir,videoHash:sha256File(video),releaseHashMatch:true,takeReviewAndPacingEnforced:true,unresolvedPacingRejected:true,missingCutQcRejected:true,unsafeChangedCutsRejected:true,changedCutProvenanceRejected:true,missingApprovalRejected:true,changedCaptionsRejected:true, ...(enhanced?{changedSoundRejected:true,measurements,brollMetadata}:{})});
   console.log(`PASS ${profile}: ${validation.checks.length} checks, matching release hashes, refusal checks passed.`);
 }
-writeJson(path.join(output,'results.json'),{checkedAt:new Date().toISOString(),scope:'Synthetic test media only',audioNormalization,workflowRegressions,results});
+process.env.STUDIO_CONFIG = standardConfig;
+writeJson(path.join(output,'results.json'),{checkedAt:new Date().toISOString(),scope:'Synthetic test media only',audioNormalization,masterPeakGuard,noiseAssessment,workflowRegressions,results});
 console.log(`Media smoke results: ${output}`);

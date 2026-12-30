@@ -4,15 +4,19 @@
 
 AI-assisted video production toolkit.
 
-Version: **1.0.0** — Windows x64 stable baseline with reviewed editing, managed render storage and pinned Zod 4.6.6.
+Version: **1.2.0** — Windows x64 toolkit with Interactive Review Studio, glass B-roll, reviewed editing and managed render storage.
 
 Local video production with your AI assistant. Turn talking-head recordings into reviewed portrait or landscape videos, subtitles and platform artwork. Includes the source production setup's Kraven minimal visual preset and standalone portrait/landscape B-roll. No external workspace is required.
+
+## Interactive Review Studio
+
+Run `pnpm review` from the studio shell and open the printed local address. [Prepare a review project](docs/REVIEW-STUDIO.md) to audition openings, choose artwork and save an editable revision.
 
 ## Install from GitHub
 
 Read **[INSTALL.md](INSTALL.md)** for the human/AI installation protocol, required tools, preservation rules, verification and upgrades. Source repository: **[kravetech/kraven-video-studio](https://github.com/kravetech/kraven-video-studio)**. Use a reviewed release/tag or full commit. GitHub source downloads are sufficient; a separate installer ZIP is optional.
 
-Use the immutable v1.0.0 release and the full source commit recorded in its release notes. The supplied source-installer ZIP includes a file manifest and checksum. Install upgrades side by side and retain the previous installation until a separate production cutover decision.
+For Interactive Review Studio, install a reviewed **1.2.0** snapshot using INSTALL.md. Keep the previous installation during verification. The two legacy prompts below install the original 1.0.0 release, which predates the Windows Node shutdown fix.
 
 **Install stable with Claude Code:** copy the [ready-to-use installation prompt](docs/CLAUDE-INSTALL-PROMPT.md) into Claude Code on the Windows computer where you want Studio installed. It obtains the pinned release, installs the required tools and verifies both video orientations. Your own Claude account/access is required; Git is optional.
 
@@ -22,9 +26,9 @@ Use the immutable v1.0.0 release and the full source commit recorded in its rele
 2. Review [third-party terms](THIRD_PARTY_NOTICES.md), then run `Install.cmd` (or inspect `Install.ps1 -Plan` first).
 3. Verify diagnostics and the checks in INSTALL.md. Open `Start-Video-Studio.cmd`, sign in to your own Claude account and enter `/video-studio`.
 
-The installer is tested on **Windows x64 only**. Original project code is Apache-2.0; Remotion and downloaded tools/models retain their own terms. Account access and any required commercial licenses are separate.
+The installer is tested on **Windows x64 only**. Original project code is Apache-2.0; Remotion and downloaded tools/models retain their own terms. **Remotion is free for individuals and for companies of up to three people; larger companies need a [Remotion company license](https://www.remotion.dev/docs/license/pricing) before using this toolkit.** Account access and any required commercial licenses are separate.
 
-Setup installs Node 24.15.0, pnpm 11.17.0, FFmpeg/FFprobe 9.0.1, whisper.cpp b5454, large-v3 q5_0, Claude Code 2.1.310, pinned Remotion/React dependencies and the rendering browser. Portable Python 3.12.10, auto-editor 29.3.1 and Silero VAD 5.1.2 are included by default as companion tools. VAD is not used for caption timing. CPU is available without NVIDIA; compatible NVIDIA drivers select CUDA 12.4. No drivers are installed.
+Setup installs Node 24.22.2, pnpm 11.17.0, FFmpeg/FFprobe 9.0.1, whisper.cpp b5454, large-v3 q5_0, Claude Code 2.1.310, pinned Remotion/React dependencies and the rendering browser. Portable Python 3.12.10, auto-editor 29.3.1 and Silero VAD 5.1.2 are included by default as companion tools. VAD is not used for caption timing. CPU is available without NVIDIA; compatible NVIDIA drivers select CUDA 12.4. No drivers are installed.
 
 Expect more than 2 GB of downloads and reserve 10 GB free disk space. For large-v3, 16 GB system RAM is a practical starting point; actual resource needs depend on backend and recording. Internet is needed for setup, initial fonts/browser downloads and Claude access. Account, subscription/API usage and third-party licenses are not supplied by the installer.
 
@@ -32,10 +36,10 @@ Expect more than 2 GB of downloads and reserve 10 GB free disk space. For large-
 
 Read [the production workflow](docs/WORKFLOW.md). Raw media belongs in `workspace/raw` or an external read-only folder. Work under `public/samples`/`out`; deliver packages under `workspace/Edited/<video-name>` and release reviewed copies to `workspace/For Upload`.
 
-The preset retains Geist/Geist Mono, black-and-white graphics, uppercase captions with active-word boxes, stacked cover titles, technical callouts and restrained keynote B-roll. Camera footage is not automatically monochrome.
+The preset retains Geist/Geist Mono, black-and-white graphics, uppercase captions with active-word boxes, stacked cover titles with the key word on glass, technical callouts and glass B-roll cards. Camera footage is not automatically monochrome.
 
 - Assembly, captions, callouts and validation support vertical 1080x1920 and horizontal 1920x1080 profiles. Horizontal delivery uses a 1280x720 thumbnail. The owner accepted the real vertical/horizontal workflows; each operator must review their own footage.
-- Standalone B-roll supports both orientations. Choose its timing manually, then either insert it externally or use edit-file cues for direct compositing. Optional zoom cues and whoosh/hit/tick effects use the same edited timeline.
+- Standalone B-roll supports both orientations. Choose its timing manually, then either insert it externally or use edit-file cues for direct compositing. Optional zoom cues and sound effects use the same edited timeline, and a card can carry sounds that meet its own motion.
 - Human review is required for transcript, sync and final delivery. An install test does not measure speech accuracy.
 - The retained implementation has prior Windows x64/CUDA installation and synthetic media acceptance. Checks for this baseline and their reuse limits are recorded in [validation](docs/VALIDATION.md). Each operator supplies their own account and reviews their recordings.
 - External workspace integrations are not installed or activated here.
@@ -46,7 +50,7 @@ Known issues, including an observed initial-setup smoke crash and Studio prop-sa
 
 ## Developer preview
 
-Use Node 24 and pnpm 11.17.0, with FFmpeg/FFprobe on PATH. The guided installer provisions them if needed.
+Use Node 24.20.0 or newer within Node 24 (installer/CI pin 24.22.2) and pnpm 11.17.0, with FFmpeg/FFprobe on PATH. The guided installer provisions them if needed.
 
 ```powershell
 pnpm install --frozen-lockfile --ignore-scripts
@@ -70,9 +74,9 @@ Local project/render/validation records contain private file paths. Keep them in
 
 ## Timed enhancements
 
-The optional edit-file arrays `broll`, `zooms` and `sfx` schedule cards, speaker push-ins and restrained sound effects. Times are milliseconds on the edited master. Choose every cue deliberately; the software does not decide editorial placement. Captions and technical callouts step aside only while the card renders, and the SRT retains the full approved transcript. See [cue examples and commands](docs/ENHANCEMENTS.md).
+B-roll cards come in light and dark glass; set `brollLook` for an edit. The optional edit-file arrays `broll`, `zooms` and `sfx` schedule cards, speaker push-ins and restrained sound effects. Times are milliseconds on the edited master. Choose every cue deliberately; the software does not decide editorial placement. Captions and technical callouts step aside only while the card renders, and the SRT retains the full approved transcript. See [cue examples and commands](docs/ENHANCEMENTS.md).
 
-Setup generates the three sound effects locally, including when smoke tests are skipped. Generated WAVs are ignored and excluded from source releases. Developers can run `pnpm sfx` to create missing assets or `pnpm sfx --check` to verify them. Rendering fingerprints every used sound, so an audio change invalidates the old render record. Final-mix loudness/peak validation still applies.
+Setup generates the sound effects locally, including when smoke tests are skipped. Generated WAVs are ignored and excluded from source releases. Developers can run `pnpm sfx` to create missing assets or `pnpm sfx --check` to verify them. Rendering fingerprints every used sound, so an audio change invalidates the old render record. Final-mix loudness/peak validation still applies.
 
 
 The shared speech audio profile is documented in [Audio standard](docs/AUDIO-STANDARD.md): −16 LUFS ±1 for the finished mix, restrained per-asset effect defaults, and final true-peak validation.
@@ -82,6 +86,8 @@ Horizontal videos now deliver SRT captions with a clean picture; vertical videos
 ## Required editorial reviews
 
 Read docs/EDITORIAL-REVIEW.md. Run takes:review on the original Whisper JSON and 16 kHz mono WAV, with --source naming the actual source video. Selected ranges must cover the segments and snap margins. Every candidate needs a reasoned decision. Assembly requires current takeReview/takeDecisions; unresolved review cases may stay in a preview but block final rendering. Single-word repetitions are candidates, never automatic removals.
+
+A horizontal source rendered into a vertical profile also needs docs/FRAMING-REVIEW.md. Run framing:review on the edit before assembly; it measures the face in each selected shot and writes proof frames. Look at the vertical proof frame for every shot: a face-centred crop of a screen recording keeps the webcam and drops what is being demonstrated. Every shot needs a reasoned decision and a truthful visualReview record of that inspection. Assembly applies framingReview/framingDecisions per shot; unresolved shots render on their measured proposal and keep the master a preview. A single reviewed framing.x for the whole source stays valid. The detector proposes where a face is, never what the frame is about.
 
 After the final render, run pacing:review on that encoded video and its captions, with --edit naming the rendered cues. Inspect the whole preview, including camera repositioning, noisy wordless gaps, readability and sound balance. Record truthful visualReview notes and decisions. The package project must name pacingReview/pacingDecisions. Validation and release require current resolved evidence. Never create human approvals on the owner's behalf. Edited timings require rebuilding/transcription/sync review and retimed enhancements, not surgery on an exported file.
 

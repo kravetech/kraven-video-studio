@@ -6,12 +6,16 @@
       "term": "One clear idea"
     }
   ],
+  "brollLook": "light",
   "broll": [
     {
       "atMs": 2241,
       "variant": "keyword",
-      "primary": "ONE CLEAR IDEA",
-      "holdMs": 1400,
+      "primary": "One clear idea",
+      "icons": [
+        "idea"
+      ],
+      "sound": "auto",
       "spoken": "Replace with words actually spoken in your recording."
     }
   ],
@@ -25,15 +29,11 @@
   "sfx": [
     {
       "atMs": 700,
-      "sound": "tick"
+      "sound": "tap"
     },
     {
-      "atMs": 2241,
-      "sound": "whoosh"
-    },
-    {
-      "atMs": 5000,
-      "sound": "hit"
+      "atMs": 6000,
+      "sound": "land"
     }
   ]
 }

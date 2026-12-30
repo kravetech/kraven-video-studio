@@ -15,6 +15,18 @@ pnpm takes:review --check take-review.json take-decisions.json --report take-dec
 
 The default candidate threshold is 700 ms; `--min-pause-ms 400` can expose shorter hesitations for review without changing the cut threshold. It detects acoustic pauses, wordless intervals even over background noise, repeated phrases and adjacent single-word repetitions. Taglish expressions, emphasis, repeated list introductions and breaths may be deliberate. Never delete solely because a candidate exists.
 
+### Filler and dead-air pass
+
+The owner's standing preference: thinking sounds and dead air do not belong in the cut. Run this on every edit, before assembly, alongside the take review.
+
+- **Run take review at `--min-pause-ms 400`** so short hesitations surface as candidates, not only the 700 ms default.
+- **Find hesitations in the audio, not only the transcript.** Whisper usually drops "ahh"/"uhm" and can invent words at joins, so a voiced sound with no word under it (energy well above the room tone, no transcript word, often before a restart) is a thinking sound even when the transcript shows nothing.
+- **Hesitation fillers** — "so", "ayan", "ayun", "yun", "ano", said while thinking: typically isolated by a pause, drawn out, or followed by a restart. Remove them by default, decided `remove-restart` or `shorten` with the reason.
+- **Do not remove a word because of what it is.** In Taglish these are often part of the sentence: "kung **ano yung** folder", "**yung** render cache", "**So,** meron na rin…" linking two steps. Keep a filler when removing it changes the meaning or the grammar, and say why.
+- **Dead air:** tighten wordless gaps to about 0.12 s after the last word and 0.10 s before the next. Keep a longer beat only when it is deliberate (emphasis, a list being counted off), recorded as `keep` with that reason.
+- **Cut only at measured silence.** Every removal starts and ends inside a quiet stretch so cut QC passes. If a filler runs straight into the next word with no boundary, report it rather than cutting mid-speech.
+- **Make it hearable.** List every removal with its time in the preview review page, with the preview on screen, so the owner can hear each one before approving the transcript.
+
 Decisions use the exact hash of the current review:
 
 ```json
@@ -54,6 +66,10 @@ Pacing decisions have the same format, plus a truthful visual-inspection record:
 ```
 
 Set `pacingReview` and `pacingDecisions` in the package's project JSON. Validation requires the current final video, current captions, the rendered cue file if one exists, resolved candidates and complete visual review. Release requires this validated record and unchanged fingerprints. If pacing needs a cut, edit the source plan, rebuild/retranscribe, review synchronization, retime enhancements, render and review again. Never cut the final file without rebuilding provenance.
+
+## 3. Framing, before assembly of a cross-aspect render
+
+A horizontal source going into a vertical profile (or the reverse) loses most of one axis, and which part survives is an editorial decision. [Framing review](FRAMING-REVIEW.md) measures the face per shot, proposes an anchor and writes proof frames; it uses the same review/decisions contract as the two stages above, with the actions `accept`, `adjust`, `fit` and `review`, and it requires a recorded `visualReview` of the proof frames. The edit names `framingReview` and `framingDecisions`. It is not required when the source and the profile already share an aspect, or when one reviewed `framing.x` covers the whole source.
 
 ## Safety and compatibility
 

@@ -99,7 +99,13 @@ if (existsSync(pkg.upload.video)) {
   const lufs = parseFloat(summary.match(/I:\s+(-?[\d.]+) LUFS/)?.[1]);
   const peak = parseFloat(summary.match(/Peak:\s+(-?[\d.]+) dBFS/)?.[1]);
   const audio = audioChecks(lufs, peak);
-  check(`audio: ${AUDIO_STANDARD.targetLufs} LUFS integrated (±${AUDIO_STANDARD.toleranceLu} LU)`, audio.loudness, `${lufs} LUFS`);
+  // A voice deliberately left at its recorded level (the cut list says so, and
+  // the cut list is a render input bound by the render record above) is the
+  // owner's to level after delivery. Its loudness is reported, not enforced;
+  // it must still be measurable, and the peak ceiling below still applies.
+  const ownerMixed = cuts?.loudness?.normalized === false;
+  if (ownerMixed) check('audio: loudness left to the owner (voice not normalized)', Number.isFinite(lufs), `${lufs} LUFS; house target ${AUDIO_STANDARD.targetLufs} not applied: ${cuts.loudness.reason ?? 'no reason recorded'}`);
+  else check(`audio: ${AUDIO_STANDARD.targetLufs} LUFS integrated (±${AUDIO_STANDARD.toleranceLu} LU)`, audio.loudness, `${lufs} LUFS`);
   check(`audio: true peak at or below ${AUDIO_STANDARD.maximumTruePeakDb} dBTP`, audio.peak, `${peak} dBTP`);
 }
 

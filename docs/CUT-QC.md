@@ -2,6 +2,20 @@
 
 `pnpm check:cuts <master.cuts.json> [captions.json]` checks the first and last edge of every kept clip. It records analyzed edges, contiguous joins, source-file boundaries and insufficient context separately. This is a conservative energy-risk detector, not phoneme recognition or certification that all words are whole.
 
+## Look at every edge before the first preview
+
+The owner should not be the one who finds cut words. Before showing any preview, run `pnpm cuts:sheet <master.cuts.json> [outDir]` and look at every sheet it writes. Each tile is a spectrogram of the raw source around one edge: the red line is the cut and the green bar marks the kept side. Read the clip's planned words from the edit file beside it. Contiguous joins are skipped because nothing is removed there.
+
+- Count the syllables on the kept side against the word. A 50–100 ms quiet gap is often a consonant inside a word ("na|tin", "con-te|xt"), not its end.
+- Keep the weak ending: a final n, m, s, f, k, t or "-xt" shows as a faint band or a short hiss after the vowel. The line belongs after it.
+- Transcription is not proof. Whisper writes a whole word from its first syllable.
+- When the word runs straight into the next one, use a clean take of the same phrase from elsewhere in the raw.
+- Move the edge, assemble again and make new sheets. Repeat until no edge cuts a word, then render the preview.
+
+The sheets are evidence for the editor's own inspection. They approve nothing and do not replace the owner's listening review below.
+
+## How the automatic check works
+
 Both assembly and final rendering check available cut lists automatically. Package validation always reruns cut QC for a cut package, using the current source/cuts. Release requires the current successful QC result and unchanged source/cut/review fingerprints. Full-length packages without a cut list retain their separate duration/render/SRT validation.
 
 The default compares 40 ms of discarded audio with up to 400 ms of nearby context using 10 ms RMS windows. It flags strong absolute energy (at least −45 dBFS) or contrast of at least 8 dB above the local 20th-percentile floor. This catches the former continuous-energy blind spot but can flag breaths/background noise. Quiet sounds can still escape any simple energy heuristic; listen to every cut. Source-file boundaries have no discarded outside audio to test, and contiguous joins remove none: their counts are explicit rather than called acoustically analyzed. Less than 40 ms of discarded context requires listening review.

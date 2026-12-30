@@ -1,15 +1,15 @@
 {
   "schema": 1,
-  "productVersion": "1.0.0",
+  "productVersion": "1.2.0",
   "node": {
-    "id": "node-24.15.0",
-    "version": "24.15.0",
-    "file": "node-v24.15.0-win-x64.zip",
-    "url": "https://nodejs.org/dist/v24.15.0/node-v24.15.0-win-x64.zip",
-    "hash": "cc5149eabd53779ce1e7bdc5401643622d0c7e6800ade18928a767e940bb0e62",
+    "id": "node-24.22.2",
+    "version": "24.22.2",
+    "file": "node-v24.22.2-win-x64.zip",
+    "url": "https://nodejs.org/dist/v24.22.2/node-v24.22.2-win-x64.zip",
+    "hash": "ca1bff5d8ead13c9f2ea404a176db46bd430704d5b5113734049fa365e7799e2",
     "algorithm": "SHA256",
     "kind": "zip",
-    "entry": "node-v24.15.0-win-x64/node.exe"
+    "entry": "node-v24.22.2-win-x64/node.exe"
   },
   "pnpm": {
     "id": "pnpm-11.17.0",
@@ -90,6 +90,16 @@
     "algorithm": "SHA256",
     "kind": "file",
     "entry": "auto-editor.exe"
+  },
+  "faceCascade": {
+    "id": "haar-frontalface-default-4.12.0",
+    "version": "4.12.0",
+    "file": "haarcascade_frontalface_default.xml",
+    "url": "https://raw.githubusercontent.com/opencv/opencv/4.12.0/data/haarcascades/haarcascade_frontalface_default.xml",
+    "hash": "0f7d4527844eb514d4a4948e822da90fbb16a34a0bbbbc6adc6498747a5aafb0",
+    "algorithm": "SHA256",
+    "kind": "file",
+    "entry": "haarcascade_frontalface_default.xml"
   },
   "vad": {
     "id": "silero-v5.1.2",

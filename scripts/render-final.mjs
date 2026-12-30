@@ -22,6 +22,7 @@ import { analyzeCuts, requireCutQc } from './lib/cut-qc.mjs';
 import { takeForEdit } from './lib/editorial-review.mjs';
 import { frameRate } from './lib/frame-rate.mjs';
 import { assertInputsCurrent, renderInputs, renderRecordPath, snapshotFile } from './lib/render-record.mjs';
+import { effectScaleFromCuts } from './lib/sfx.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
@@ -44,12 +45,13 @@ const probe = (file) => {
 };
 const src = probe(master);
 const cutsPath=master.replace(/\.mp4$/i,'.cuts.json');
-let cutQc,takeResult;
+let cutQc,takeResult,sfxScale;
 if(existsSync(cutsPath)) {
   cutQc=analyzeCuts(cutsPath,{reviewPath:opt('--cut-review')});
   requireCutQc(cutQc);
   const cuts=JSON.parse(readFileSync(cutsPath,'utf8'));
   takeResult=takeForEdit({...cuts,segments:cuts.clips},{final:true});
+  sfxScale=effectScaleFromCuts(cuts);
 }
 const fps = frameRate(src.r_frame_rate);
 const inputs = renderInputs({ master, captions, edit });
@@ -69,7 +71,9 @@ const inputProps = {
   ...(edit ? { calloutsSrc: workspace.stageFile(path.resolve(edit), 'samples/edit.json') } : {}),
   previewUnreviewed: false,
   fps,
+  ...(sfxScale === undefined ? {} : { sfxScale }),
 };
+if (sfxScale !== undefined) console.log(`Default sound effects balanced to the raw voice: x${sfxScale.toFixed(3)} (explicit cue volumes unchanged).`);
 const concurrency = opt('--concurrency') === undefined ? undefined : Number(opt('--concurrency'));
 if (concurrency !== undefined && (!Number.isInteger(concurrency) || concurrency < 1)) throw new Error('Concurrency must be a positive integer.');
 const rendererOptions = await renderOptions();

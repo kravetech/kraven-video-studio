@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Review Studio · KVS</title>
+    <link href="studio.css" rel="stylesheet" />
+    <script defer src="studio.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <button id="home"><strong>KVS</strong> Review Studio</button
+        ><span id="connection">Local workspace</span>
+      </nav>
+    </header>
+    <main>
+      <div id="alert" role="alert" hidden></div>
+      <section id="dashboard">
+        <div class="bar">
+          <h1>Projects</h1>
+          <button id="refresh">Refresh</button>
+        </div>
+        <div id="projects"></div>
+      </section>
+      <section id="editor" hidden>
+        <button id="back">‹ All projects</button>
+        <div class="bar">
+          <div>
+            <h1 id="title"></h1>
+            <div id="status" role="status"></div>
+          </div>
+          <button id="save" class="primary">Save revision</button>
+        </div>
+        <div class="workspace">
+          <section class="monitor">
+            <div class="screen">
+              <video id="source" playsinline preload="metadata"></video>
+              <video id="card" playsinline muted hidden></video>
+              <div id="glass" hidden></div>
+              <span id="mode">Source review</span>
+            </div>
+            <div class="controls">
+              <button id="play">Play</button>
+              <input aria-label="Edit position" type="range" id="seek" min="0" step="10" value="0" />
+              <output id="clock"></output>
+            </div>
+            <div id="events" aria-label="Timeline"></div>
+            <div id="word"></div>
+          </section>
+          <section class="inspector">
+            <div class="tabs">
+              <button data-tab="choices">Edit</button>
+              <button data-tab="text">Transcript</button>
+              <button data-tab="history">Compare</button>
+            </div>
+            <div id="choices">
+              <h2>Opening hook</h2>
+              <div id="hooks"></div>
+              <h2>Cover</h2>
+              <div id="covers"></div>
+              <div class="bar">
+                <h2>Glass B-roll</h2>
+                <div id="looks"></div>
+              </div>
+              <p id="guide"></p>
+            </div>
+            <div id="text" hidden>
+              <h2>Correct the transcript</h2>
+              <p>Choose a word to edit it. Use a timecode to hear the line.</p>
+              <div id="transcript"></div>
+            </div>
+            <div id="history" hidden>
+              <h2>Revision comparison</h2>
+              <div id="compare"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

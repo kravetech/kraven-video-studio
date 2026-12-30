@@ -4,7 +4,13 @@
 
 AI-assisted video production toolkit.
 
-Version: **1.0.0**. Windows x64 source distribution; local media processing with Claude Code orchestration. This fresh repository retains the reviewed editing, managed storage, cleanup, security and Windows atomic-file retry implementation. Source history and release metadata are new; runtime contracts and dependency pins are preserved. See docs/VALIDATION.md for verification and reuse limits.
+Version: **1.2.0**. Windows x64 source distribution; local media processing with Claude Code orchestration. This fresh repository retains the reviewed editing, managed storage, cleanup, security and Windows atomic-file retry implementation. Source history and release metadata are new; media/review contracts are preserved; the 1.0.1 patch updates the Windows Node pin to 24.22.2 and rejects affected pre-24.20 runtimes. Installer and CI share that pin, and a local HTTP shutdown regression guards the upstream Windows libuv/V8 failure. Smoke jobs retain phase/runtime diagnostics without automatic retries. See docs/VALIDATION.md for verification and reuse limits.
+
+Both project skill sets use the hook and cover review contract in docs/WORKFLOW.md. The black B-roll vertical-short variant uses the existing dark glass look.
+
+## Interactive Review Studio
+
+The loopback review server indexes opted-in local jobs under out. It reads a source proxy, approved-for-local-review candidate assets and timed text. Each revision is a new directory, published by atomic rename after regeneration. The client sends only choice IDs and word corrections. Approval and delivery remain separate production steps. See [review contracts](docs/REVIEW-STUDIO.md).
 
 ## Installation boundary
 
@@ -14,7 +20,7 @@ Configuration is ignored `studio.local.json`. The launcher sets process-local to
 
 ## Production boundary
 
-FFmpeg probes, cuts, grades and levels audio. whisper.cpp produces word-level transcripts. Deterministic scripts verify planned words and bind approval to text/timing. Remotion renders captions, callouts, covers and keynote cards. Package validation precedes human final approval and hash-verified local delivery. CLI reviewer fields record a claim; agent instructions and the human workflow enforce consent, not cryptographic identity.
+FFmpeg probes, cuts, grades and levels audio. whisper.cpp produces word-level transcripts. Deterministic scripts verify planned words and bind approval to text/timing. Remotion renders captions, callouts, covers and glass cards. Package validation precedes human final approval and hash-verified local delivery. CLI reviewer fields record a claim; agent instructions and the human workflow enforce consent, not cryptographic identity.
 
 The bundled `presets/default.tokens.json` is a self-contained snapshot of 251 source visual tokens. `pnpm sync:ds` regenerates typed tokens from that preset; no external design-system repository is needed. Personal logos and real footage are not shipped. Post hashtag/community text are configurable through local settings.
 
@@ -38,7 +44,7 @@ Release verifies validation fingerprints and all recorded inputs, stages copies 
 
 `src/edit/Enhancements.tsx` consumes optional edit-file `broll`, `zooms` and `sfx` arrays. Pure timing helpers in `src/edit/timing.ts` use the same frame interval for cutaway compositing and caption/callout suppression. Zoom ramps adapt to short cues. Metadata rejects out-of-range cues and overlapping cards/zooms. Sound cues may overlap; final audio checks enforce delivery loudness/peak limits.
 
-`scripts/make-sfx.mjs` and its library generate seeded whoosh/hit/tick PCM WAVs (48 kHz, mono). Existing valid files are preserved; corrupt files fail until explicitly regenerated with `--force`. Setup runs generation unconditionally before diagnostics. Doctor verifies assets even without its optional render check. A source archive ships the generator, not audio binaries. Render records include hashes of used sound assets as well as rendering code.
+`scripts/make-sfx.mjs` and its library generate seeded whoosh/hit/tick PCM WAVs (48 kHz, mono) and the stereo premium set. `src/broll/looks.ts` holds the light and dark glass values, `src/broll/primitives.tsx` the parts every card is built from, and `src/broll/motion.ts` the card times that both the scenes and `src/edit/sounds.ts` read, so a sound is placed by the same numbers that move the picture. Existing valid files are preserved; corrupt files fail until explicitly regenerated with `--force`. Setup runs generation unconditionally before diagnostics. Doctor verifies assets even without its optional render check. A source archive ships the generator, not audio binaries. Render records include hashes of used sound assets as well as rendering code.
 
 
 The shared speech audio profile is documented in [Audio standard](docs/AUDIO-STANDARD.md): −16 LUFS ±1 for the finished mix, restrained per-asset effect defaults, and final true-peak validation.
@@ -48,6 +54,8 @@ Horizontal videos now deliver SRT captions with a clean picture; vertical videos
 ## Required editorial reviews
 
 Read docs/EDITORIAL-REVIEW.md. Run takes:review on the original Whisper JSON and 16 kHz mono WAV, with --source naming the actual source video. Selected ranges must cover the segments and snap margins. Every candidate needs a reasoned decision. Assembly requires current takeReview/takeDecisions; unresolved review cases may stay in a preview but block final rendering. Single-word repetitions are candidates, never automatic removals.
+
+A horizontal source rendered into a vertical profile also needs docs/FRAMING-REVIEW.md. Run framing:review on the edit before assembly; it measures the face in each selected shot and writes proof frames. Look at the vertical proof frame for every shot: a face-centred crop of a screen recording keeps the webcam and drops what is being demonstrated. Every shot needs a reasoned decision and a truthful visualReview record of that inspection. Assembly applies framingReview/framingDecisions per shot; unresolved shots render on their measured proposal and keep the master a preview. A single reviewed framing.x for the whole source stays valid. The detector proposes where a face is, never what the frame is about.
 
 After the final render, run pacing:review on that encoded video and its captions, with --edit naming the rendered cues. Inspect the whole preview, including camera repositioning, noisy wordless gaps, readability and sound balance. Record truthful visualReview notes and decisions. The package project must name pacingReview/pacingDecisions. Validation and release require current resolved evidence. Never create human approvals on the owner's behalf. Edited timings require rebuilding/transcription/sync review and retimed enhancements, not surgery on an exported file.
 

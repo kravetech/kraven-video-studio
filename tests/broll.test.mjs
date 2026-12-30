@@ -6,8 +6,10 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {assertCardContent,assertCardTiming,parseCardNumber,MIN_READING_MS} from '../src/broll/validation.ts';
-import {planBrollBatch,cardTiming,cardClock} from '../scripts/lib/broll-plan.mjs';
+import {assertCardContent,assertCardTiming,cardHoldMs,parseCardNumber,MIN_READING_MS} from '../src/broll/validation.ts';
+import {LOOKS} from '../src/broll/looks.ts';
+import {GLYPHS,glyphNames} from '../src/broll/glyphs.ts';
+import {planBrollBatch,cardTiming} from '../scripts/lib/broll-plan.mjs';
 import {assertSafeOutput,PROTECTED_ROOTS} from '../scripts/lib/guard.mjs';
 
 const fixture=fn=>{
@@ -27,7 +29,7 @@ const invalid=[
 test('all shipped B-roll examples preserve content and pass the existing default timing',()=>{
   for(const name of ['broll-cues.example.json','broll-cues-169.example.json'])for(const cue of JSON.parse(readFileSync(path.join('examples',name),'utf8')).cues) {
     assert.doesNotThrow(()=>assertCardContent(cue));
-    assert.doesNotThrow(()=>assertCardTiming(cue,cardTiming,cardClock));
+    assert.doesNotThrow(()=>assertCardTiming(cue,cardTiming));
   }
 });
 
@@ -54,20 +56,78 @@ test('numeric cards preserve signs/decimals and reject nonnumeric or malformed c
 
 test('short holds refuse before the final reveal and accept the exact reading-time boundary',()=>{
   const cue={variant:'steps',primary:'Ask → Understand → Apply'};
-  const valid=assertCardTiming(cue,cardTiming,cardClock);
-  assert.equal(valid.revealEndMs,1908);
-  assert.equal(valid.minimumHoldMs,2108);
+  const valid=assertCardTiming(cue,cardTiming);
+  assert.equal(valid.revealEndMs,3160);
+  assert.equal(valid.minimumHoldMs,3360);
   assert.equal(MIN_READING_MS,900);
-  assert.throws(()=>assertCardTiming({...cue,holdMs:100},cardTiming,cardClock),/at least 2108/);
-  assert.throws(()=>assertCardTiming({...cue,holdMs:2107},cardTiming,cardClock),/too short/);
-  assert.doesNotThrow(()=>assertCardTiming({...cue,holdMs:2108},cardTiming,cardClock));
-  assert.throws(()=>assertCardTiming(cue,cardTiming,cardClock*2),/too short/);
+  assert.throws(()=>assertCardTiming({...cue,holdMs:100},cardTiming),/at least 3360/);
+  assert.throws(()=>assertCardTiming({...cue,holdMs:3359},cardTiming),/too short/);
+  assert.doesNotThrow(()=>assertCardTiming({...cue,holdMs:3360},cardTiming));
+  assert.throws(()=>assertCardTiming({variant:'beforeAfter',primary:'Old vs New',holdMs:1500},cardTiming),/at least 1940/);
 });
 
 test('unsafe IDs and case-insensitive collisions refuse without creating directories',()=>fixture(options=>{
   for(const id of ['../escaped','..\\escaped','/absolute','C:drive','CON','com1','LPT9','trailing.','has space','nested/card'])assert.throws(()=>planBrollBatch({cues:[{...good,id}]},options),/Unsafe/);
   assert.throws(()=>planBrollBatch({cues:[good,{...good,id:'01-CARD'}]},options),/Duplicate/);
   assert.equal(existsSync(options.outDir),false);
+}));
+
+test('cards default to a hold long enough to read; an explicit hold is never changed',()=>{
+  const steps={variant:'steps',primary:'Ask → Understand → Apply'};
+  assert.equal(cardHoldMs(steps,cardTiming),3360);
+  assert.equal(cardHoldMs({...steps,primary:'Ask'},cardTiming),cardTiming.holdMs);
+  assert.equal(cardHoldMs({...steps,holdMs:100},cardTiming),100);
+  assert.equal(cardHoldMs({variant:'quote',primary:'One idea'},cardTiming),cardTiming.holdMs);
+});
+
+test('holds written for the earlier card designs are still long enough',()=>{
+  // Reveal ends of the previous designs, on their 1.8x scene clock.
+  const words=n=>Array.from({length:n},()=>'one').join(' '),note=1276;
+  for(let n=1;n<=5;n++)for(const secondary of [undefined,'a short note']) {
+    const support=secondary?note:0,ends=(variant,primary)=>assertCardTiming({variant,primary,secondary},cardTiming).revealEndMs;
+    assert.ok(ends('phrase',words(n))<=((n-1)*55+580)*1.8,`phrase ${n}`);
+    assert.ok(ends('quote',words(n))<=Math.max((460+(n-1)*42)*1.8,support),`quote ${n}`);
+    assert.ok(ends('warning',words(n))<=Math.max((580+(n-1)*55)*1.8,support),`warning ${n}`);
+    assert.ok(ends('humanReview',words(n))<=Math.max((620+(n-1)*55)*1.8,support,1188),`humanReview ${n}`);
+    assert.ok(ends('number','127')<=1420&&ends('stat','39%')<=1420);
+    assert.ok(ends('beforeAfter','Old vs New')<=1744&&ends('mythReality','Old / New')<=1996);
+  }
+});
+
+test('a card is light or dark glass, from its own look or the batch',()=>fixture(options=>{
+  assert.throws(()=>assertCardContent({...good,look:'neon'}),/light or dark/);
+  const looks=file=>planBrollBatch(file,options).renders.map(render=>render.props.look);
+  assert.deepEqual(looks({cues:[good]}),['light']);
+  assert.deepEqual(looks({look:'dark',cues:[good,{...good,id:'02',look:'light'}]}),['dark','light']);
+  assert.deepEqual(Object.keys(LOOKS.light),Object.keys(LOOKS.dark));
+}));
+
+test('every icon is drawable, uniquely named and usable on a card',()=>{
+  assert.equal(glyphNames.length,90);
+  assert.equal(new Set(glyphNames).size,90);
+  const drawings=new Set(glyphNames.map(name=>JSON.stringify(GLYPHS[name])));
+  assert.equal(drawings.size,90,'two icons share one drawing');
+  for(const name of glyphNames) {
+    assert.ok(GLYPHS[name].length>0&&GLYPHS[name].some(layer=>layer[1]===1),`${name} has no full-ink layer`);
+    for(const [path,tone,line,delay,,,scale] of GLYPHS[name])assert.ok(/^M[\d\s.,a-zA-Z-]+$/.test(path)&&[0,1,2,3].includes(tone)&&line>=0&&delay>=0&&scale>0,name);
+    assert.doesNotThrow(()=>assertCardContent({variant:'keyword',primary:'ONE IDEA',icons:[name]}));
+  }
+});
+
+test('one icon on a problem and solution card belongs to the solution',()=>{
+  const cue={variant:'problemSolution',primary:'AI model → Booster'};
+  assert.doesNotThrow(()=>assertCardContent({...cue,icons:['bolt']}));
+  assert.doesNotThrow(()=>assertCardContent({...cue,icons:['cross','bolt']}));
+  assert.throws(()=>assertCardContent({...cue,icons:['cross','bolt','check']}),/one per part/);
+});
+
+test('standalone clips refuse a card sound instead of dropping it silently',()=>fixture(options=>{
+  assert.throws(()=>planBrollBatch({cues:[{...good,sound:'auto'}]},options),/silent/);
+}));
+
+test('standalone cards keep their icons',()=>fixture(options=>{
+  const {renders}=planBrollBatch({cues:[{id:'icons',variant:'steps',primary:'Memory → Handoff',icons:['save','handoff']}]},options);
+  assert.deepEqual(renders[0].props.icons,['save','handoff']);
 }));
 
 test('existing clips and manifest refuse without consent and remain byte-identical',()=>fixture(options=>{

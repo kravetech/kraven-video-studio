@@ -5,9 +5,21 @@ import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {snapshotFile} from './render-record.mjs';
 import {assertBrollDestination} from './broll-plan.mjs';
+import {FRAMING_VERSION,FRAMING_ACTIONS} from './framing.mjs';
 
 export const EDITORIAL_VERSION='editorial-v2';
 export const ACTIONS=['keep','shorten','remove-restart','review'];
+// Framing decides what a cross-aspect crop keeps, so it has its own actions,
+// its own algorithm version and its own required inputs. Like pacing, it
+// cannot be settled without looking at the picture.
+const actionsFor=kind=>kind==='framing'?FRAMING_ACTIONS:ACTIONS;
+const versionFor=kind=>kind==='framing'?FRAMING_VERSION:EDITORIAL_VERSION;
+// Framing binds to the footage only: the edit file gains framingReview and
+// framingDecisions keys after the review is written, so fingerprinting it
+// would invalidate the review the moment it is referenced. Segment drift is
+// caught instead by matching each segment to a candidate by its exact range.
+const inputsFor=kind=>kind==='take'?['source','audio','transcript']:kind==='framing'?['source']:['video','captions'];
+const needsVisualReview=kind=>kind==='pacing'||kind==='framing';
 const finite=n=>typeof n==='number'&&Number.isFinite(n);
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
 export const numberOption=(value,name,min,max)=>{const n=Number(value);if(!finite(n)||n<min||n>max)throw new Error(`${name} must be finite, between ${min} and ${max}.`);return n;};
@@ -133,18 +145,24 @@ export function pacingCandidates(words,duration,motion,{minGapMs=500,motionThres
 }
 export function checkEditorial(reviewPath,decisionsPath,{kind,source,segments,final=false}={}) {
   const reviewFingerprint=snapshotFile(reviewPath),decisionsFingerprint=snapshotFile(decisionsPath),review=read(reviewPath),d=read(decisionsPath);
-  if(review.schemaVersion!==2||review.algorithmVersion!==EDITORIAL_VERSION||review.kind!==kind||!Array.isArray(review.candidates))throw new Error('Regenerate this editorial review with rc.5; earlier review files are retained historical records.');
+  if(review.schemaVersion!==2||review.algorithmVersion!==versionFor(kind)||review.kind!==kind||!Array.isArray(review.candidates))throw new Error('Regenerate this editorial review with rc.5; earlier review files are retained historical records.');
   if(d.reviewSha256!==reviewFingerprint.sha256||typeof d.decidedBy!=='string'||!d.decidedBy.trim()||!Array.isArray(d.decisions))throw new Error('Editorial decisions need the current review hash and reviewer.');
-  const required=kind==='take'?['source','audio','transcript']:['video','captions'];
+  const required=inputsFor(kind);
   if(required.some(role=>!review.inputs?.[role]))throw new Error('Missing required editorial input fingerprints.');
   assertCurrent(review.inputs);
   if(source&&snapshotFile(source).sha256!==review.inputs.source?.sha256)throw new Error('Take review source differs from this edit.');
   if(segments)for(const clip of segments)if(!Array.isArray(review.ranges)||!review.ranges.some(r=>finite(r.from)&&finite(r.to)&&clip.in>=r.from-.001&&clip.out<=r.to+.001))throw new Error('Take review does not cover every selected source range; regenerate it with wider reviewed ranges.');
   const ids=new Set();for(const c of review.candidates){if(typeof c.id!=='string'||ids.has(c.id)||!finite(c.start)||!finite(c.end)||c.end<c.start)throw new Error('Invalid or duplicate editorial candidate.');ids.add(c.id);}
   const seen=new Set();
-  for(const decision of d.decisions){if(!ids.has(decision.id)||seen.has(decision.id)||!ACTIONS.includes(decision.decision)||typeof decision.reason!=='string'||!decision.reason.trim())throw new Error('Every decision needs a unique current candidate ID, valid action and reason.');seen.add(decision.id);}
+  const allowed=actionsFor(kind);
+  for(const decision of d.decisions){if(!ids.has(decision.id)||seen.has(decision.id)||!allowed.includes(decision.decision)||typeof decision.reason!=='string'||!decision.reason.trim())throw new Error(`Every decision needs a unique current candidate ID, a reason and one of: ${allowed.join(', ')}.`);seen.add(decision.id);}
   if(seen.size!==ids.size)throw new Error('Every editorial candidate requires a decision and reason.');
-  if(kind==='pacing'&&(d.visualReview?.status!=='complete'||typeof d.visualReview?.notes!=='string'||!d.visualReview.notes.trim()))throw new Error('Final pacing review requires recorded visual inspection of the complete preview.');
+  // An adjusted crop is only meaningful with the anchor the reviewer chose.
+  if(kind==='framing')for(const decision of d.decisions){
+    if(decision.decision==='adjust'&&!(finite(decision.x)&&decision.x>=0&&decision.x<=1))throw new Error(`Framing decision ${decision.id} is "adjust" and needs x between 0 and 1.`);
+    if(decision.y!==undefined&&!(finite(decision.y)&&decision.y>=0&&decision.y<=1))throw new Error(`Framing decision ${decision.id} has y outside 0 to 1.`);
+  }
+  if(needsVisualReview(kind)&&(d.visualReview?.status!=='complete'||typeof d.visualReview?.notes!=='string'||!d.visualReview.notes.trim()))throw new Error(`Final ${kind} review requires recorded visual inspection${kind==='framing'?' of the proof frames':' of the complete preview'}.`);
   const unresolved=d.decisions.filter(x=>x.decision==='review').map(x=>x.id);
   if(final&&unresolved.length)throw new Error(`Unresolved editorial cases: ${unresolved.join(', ')}. Keep them in preview until reviewed.`);
   assertCurrent({review:reviewFingerprint,decisions:decisionsFingerprint,...review.inputs});
@@ -155,6 +173,13 @@ export function checkEditorial(reviewPath,decisionsPath,{kind,source,segments,fi
 export function takeForEdit(edit,{final=false}={}) {
   if(!edit.takeReview||!edit.takeDecisions)throw new Error('Take review is required before assembly. Run pnpm takes:review with --source and record decisions; see docs/EDITORIAL-REVIEW.md.');
   return checkEditorial(edit.takeReview,edit.takeDecisions,{kind:'take',source:edit.source,segments:edit.segments??edit.clips,final});
+}
+// Framing review is required only when the source and the profile disagree on
+// orientation or aspect and the edit asks for a cropped (fill) frame. A fixed
+// framing.x/y in the edit remains a valid, already-reviewed choice.
+export function framingForEdit(edit,{final=false}={}) {
+  if(!edit.framingReview||!edit.framingDecisions)throw new Error('Framing review is required before assembly when a cross-aspect source is cropped. Run pnpm framing:review and record decisions; see docs/FRAMING-REVIEW.md.');
+  return checkEditorial(edit.framingReview,edit.framingDecisions,{kind:'framing',source:edit.source,segments:edit.segments??edit.clips,final});
 }
 export function decisionReport(reviewPath,decisionsPath) {
   const review=read(reviewPath),d=read(decisionsPath),decisions=new Map(d.decisions.map(x=>[x.id,x]));

@@ -90,6 +90,9 @@ test('source packager accepts portable public source and blocks private paths/co
 },t=>{
   const root=fixture(t),source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
   for(const dir of sourceDirs) fs.mkdirSync(path.join(root,dir),{recursive:true});
+  const skillDir=path.join(root,'.agents','skills','example');
+  fs.mkdirSync(skillDir,{recursive:true});
+  fs.writeFileSync(path.join(skillDir,'SKILL.md'),'Synthetic public skill.');
   for(const name of sourceNames) if(!fs.existsSync(path.join(root,name))) fs.writeFileSync(path.join(root,name),'Synthetic public source.');
   fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({version:'0.0.0'}));
   for(const name of ['check-privacy.mjs','package-source.ps1']) fs.copyFileSync(path.join(source,'scripts',name),path.join(root,'scripts',name));

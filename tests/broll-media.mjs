@@ -15,7 +15,7 @@ export async function checkBrollMetadata({master,capPath,editPath,output,profile
     {variant:'stat',primary:'Efficiency',error:/explicit finite number/},
     {variant:'steps',primary:'Ask → Understand → Apply → Verify',error:/1–3 steps/},
     {variant:'aiWorkflow',primary:'Notes',error:/2–3 explicit nodes/},
-    {variant:'steps',primary:'Ask → Understand → Apply',holdMs:100,error:/at least 2108/},
+    {variant:'steps',primary:'Ask → Understand → Apply',holdMs:100,error:/at least 3360/},
   ];
   const edit=JSON.parse(readFileSync(editPath,'utf8'));
   const files=bad.map((cue,i)=>{
@@ -46,7 +46,7 @@ export async function checkBrollMetadata({master,capPath,editPath,output,profile
     }
     const inputProps={ratio,variant:'steps',primary:'Ask → Understand → Apply',startAt:4};
     const composition=await selectComposition({ ...rendererOptions, serveUrl,id:'Broll',inputProps,puppeteerInstance:browser});
-    await renderStill({ ...rendererOptions, serveUrl,composition,inputProps,frame:Math.round(2.3*composition.fps),scale:0.5,output:path.join(output,`${profile}-steps-readable.png`),puppeteerInstance:browser});
+    await renderStill({ ...rendererOptions, serveUrl,composition,inputProps,frame:Math.round(2.3*composition.fps),output:path.join(output,`${profile}-steps-readable.png`),puppeteerInstance:browser});
     const bands=[];
     for(const [name,file] of [['with-transcript',capPath],['empty-transcript',emptyCaptions]]) {
       const props={videoSrc:relative(master),captionsSrc:relative(file),calloutsSrc:relative(quietEdit),previewUnreviewed:true,fps:30};

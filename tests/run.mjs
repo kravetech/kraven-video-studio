@@ -18,6 +18,9 @@ if(await launchRenderJob(import.meta.url,'tests'))process.exit(process.exitCode?
 const {jobDir}=renderWorkspace();
 const original=process.env.STUDIO_CONFIG||path.join(project,'studio.local.json');
 let config={};try{config=JSON.parse(readFileSync(original,'utf8').replace(/^\uFEFF/,''));}catch(error){if(error.code!=='ENOENT')throw error;}
+// The owner's voice policy is a production preference, not test setup: tests
+// that exercise the raw-voice path set it in their own fixture config.
+delete config.audio;
 config.storage={...config.storage,renderCacheRoot:path.join(jobDir,'cache')};
 config.workspace={raw:path.join(jobDir,'raw'),edited:path.join(jobDir,'edited'),upload:path.join(jobDir,'upload')};
 for(const dir of Object.values(config.workspace))mkdirSync(dir);

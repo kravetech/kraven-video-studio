@@ -95,16 +95,20 @@ try {
     } elseif (-not (Test-ArtifactHash $model $lock.model)) {
         Copy-Item -LiteralPath (Get-VerifiedArtifact $lock.model $CacheDirectory -Offline:$Offline) -Destination $model -Force
     }
-    $python = $null; $autoEditor = $null; $vad = $null
+    $python = $null; $autoEditor = $null; $vad = $null; $faceCascade = $null
     if (-not $SkipExtras) {
         $python = Install-Artifact $lock.python $tools $CacheDirectory -Offline:$Offline
         $autoEditor = Install-Artifact $lock.autoEditor $tools $CacheDirectory -Offline:$Offline
         $vad = Join-Path $modelDir $lock.vad.file
         if (-not (Test-ArtifactHash $vad $lock.vad)) { Copy-Item -LiteralPath (Get-VerifiedArtifact $lock.vad $CacheDirectory -Offline:$Offline) -Destination $vad -Force }
+        # Frontal-face cascade for framing review. Local evidence only: it
+        # proposes where a face is, never how a shot is framed.
+        $faceCascade = Join-Path $modelDir $lock.faceCascade.file
+        if (-not (Test-ArtifactHash $faceCascade $lock.faceCascade)) { Copy-Item -LiteralPath (Get-VerifiedArtifact $lock.faceCascade $CacheDirectory -Offline:$Offline) -Destination $faceCascade -Force }
     }
     $config = [ordered]@{
         schema = 1; backend = $backendSelected; reviewer = $Reviewer; language = $Language
-        tools = [ordered]@{ node = $node; pnpm = $pnpm; ffmpeg = $ffmpeg; whisper = $whisper; model = $model; claude = $claude; python = $python; autoEditor = $autoEditor; vad = $vad }
+        tools = [ordered]@{ node = $node; pnpm = $pnpm; ffmpeg = $ffmpeg; whisper = $whisper; model = $model; claude = $claude; python = $python; autoEditor = $autoEditor; vad = $vad; faceCascade = $faceCascade }
         workspace = [ordered]@{ raw = (Join-Path $root 'workspace/raw'); edited = (Join-Path $root 'workspace/Edited'); upload = (Join-Path $root 'workspace/For Upload') }
         storage = [ordered]@{ renderCacheRoot=$selectedRenderCache; allowSystemDriveCache=[bool]$storagePlan.SystemDrive; autoClean=$true; retentionHours=48; cacheWarningGiB=20 }
         post = [ordered]@{ primaryHashtag = '#VideoStudio'; communityLine = $null }
