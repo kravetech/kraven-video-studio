@@ -1,7 +1,7 @@
 import './isolate.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {assertCardContent,cardMoments} from '../src/broll/validation.ts';
@@ -9,8 +9,8 @@ import {beatIn,LANDED,landing,progress,smooth} from '../src/broll/motion.ts';
 import {resolveSounds,soundFiles,soundPlacement} from '../src/edit/sounds.ts';
 import {assertEnhancementTimeline,cutawayFrames} from '../src/edit/timing.ts';
 import {PREMIUM_FILES} from '../src/audio/premium.ts';
-import {effectLevel,peakMs,PREROLL_MS,renderPremium} from '../scripts/lib/premium-sfx.mjs';
-import {checkSound,prepareSounds,soundPath} from '../scripts/lib/sfx.mjs';
+import {effectLevel,encodeWav,peakMs,PREROLL_MS,renderPremium} from '../scripts/lib/premium-sfx.mjs';
+import {checkSound,soundPath} from '../scripts/lib/sfx.mjs';
 
 const flow={atMs:13021,variant:'aiWorkflow',primary:'Shoot → Edit → Approve',sound:'auto'};
 const timing={inMs:700,holdMs:2200,outMs:450};
@@ -106,9 +106,13 @@ test('a replaced premium file with a different peak is refused, never played out
   const dir=mkdtempSync(path.join(tmpdir(),'card-sound-')),home=process.cwd();
   try {
     process.chdir(dir);
-    prepareSounds();
+    const file = soundPath('tap-1');
+    mkdirSync(path.dirname(file), {recursive:true});
+    const channels = renderPremium('tap-1');
+    writeFileSync(file, encodeWav(channels));
     assert.doesNotThrow(()=>checkSound('tap-1'));
-    writeFileSync(soundPath('tap-1'),readFileSync(soundPath('latch')));
+    // Move the peak while preserving duration and format to isolate the timing check.
+    writeFileSync(file, encodeWav(channels.map(channel => channel.slice().reverse())));
     assert.throws(()=>checkSound('tap-1'),/Invalid sound asset tap-1/);
   } finally {process.chdir(home);rmSync(dir,{recursive:true,force:true});}
 });
