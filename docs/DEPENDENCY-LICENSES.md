@@ -1,6 +1,6 @@
 # Dependency license inventory
 
-Windows x64 installed dependency metadata, retained for the 1.0.0 baseline from the unchanged dependency graph reviewed on 2026-11-03. Generated with `pnpm check:licenses --refresh`; sanitized package names, versions, declared licenses and license-file hashes are in [dependency-licenses.json](dependency-licenses.json), bound to the exact pnpm lockfile. Other-platform optional packages are not inventoried. Metadata and hashes are evidence, not legal clearance.
+Windows x64 installed dependency metadata, refreshed for 1.11.2 on 2026-10-30. Generated with `pnpm check:licenses --refresh`; sanitized package names, versions, declared licenses and license-file hashes are in [dependency-licenses.json](dependency-licenses.json), bound to the exact pnpm lockfile. Other-platform optional packages are not inventoried. Metadata and hashes are evidence, not legal clearance.
 
 ## Exceptions and redistribution boundary
 
@@ -137,9 +137,8 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | commander | 2.20.3 | MIT | LICENSE |
 | convert-source-map | 2.0.0 | MIT | LICENSE |
 | cosmiconfig | 8.3.6 | MIT | LICENSE |
-| cross-spawn | 7.0.6 | MIT | LICENSE |
+| cross-spawn | 7.1.1 | MIT | LICENSE |
 | css-loader | 7.1.4 | MIT | LICENSE |
-| cssesc | 3.0.0 | MIT | none found |
 | csstype | 3.2.3 | MIT | LICENSE |
 | debug | 4.4.3 | MIT | LICENSE |
 | define-lazy-prop | 2.0.0 | MIT | license |
@@ -181,7 +180,7 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | jest-worker | 27.5.1 | MIT | LICENSE |
 | jiti | 2.7.0 | MIT | LICENSE |
 | js-tokens | 4.0.0 | MIT | LICENSE |
-| js-yaml | 4.3.2 | MIT | LICENSE |
+| js-yaml | 4.3.3 | MIT | LICENSE |
 | jsesc | 3.1.0 | MIT | none found |
 | json-parse-even-better-errors | 2.3.1 | MIT | LICENSE.md |
 | json-schema-traverse | 1.0.0 | MIT | LICENSE |
@@ -194,7 +193,6 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | loader-runner | 4.3.2 | MIT | LICENSE |
 | lower-case | 2.0.2 | MIT | LICENSE |
 | lru-cache | 5.1.1 | ISC | LICENSE |
-| lru-cache | 6.0.0 | ISC | LICENSE |
 | magic-string | 0.30.21 | MIT | LICENSE |
 | mediabunny | 1.62.0 | MPL-2.0 | LICENSE |
 | memfs | 3.4.3 | Unlicense | LICENSE |
@@ -220,7 +218,7 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | postcss-modules-local-by-default | 4.2.0 | MIT | LICENSE |
 | postcss-modules-scope | 3.2.1 | ISC | LICENSE |
 | postcss-modules-values | 4.0.0 | ISC | LICENSE |
-| postcss-selector-parser | 7.1.7 | MIT | none found |
+| postcss-selector-parser | 7.1.8 | MIT | none found |
 | postcss-value-parser | 4.2.0 | MIT | LICENSE |
 | postcss | 8.5.31 | MIT | LICENSE |
 | prismjs | 1.30.0 | MIT | LICENSE |
@@ -234,9 +232,8 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | resolve-from | 4.0.0 | MIT | license |
 | scheduler | 0.28.0 | MIT | LICENSE |
 | schema-utils | 4.8.1 | MIT | LICENSE |
-| semver | 6.3.1 | ISC | LICENSE |
-| semver | 7.5.3 | ISC | LICENSE |
-| semver | 7.8.5 | ISC | LICENSE |
+| semver | 6.3.2 | ISC | LICENSE |
+| semver | 7.8.6 | ISC | LICENSE |
 | shebang-command | 2.0.0 | MIT | license |
 | shebang-regex | 3.0.0 | MIT | license |
 | signal-exit | 3.0.7 | ISC | LICENSE.txt |
@@ -255,7 +252,7 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | tailwindcss | 4.3.3 | MIT | LICENSE |
 | tapable | 2.3.3 | MIT | LICENSE |
 | terser-webpack-plugin | 5.6.1 | MIT | LICENSE |
-| terser | 5.51.2 | BSD-2-Clause | LICENSE |
+| terser | 5.51.3 | BSD-2-Clause | LICENSE |
 | tiny-invariant | 1.3.3 | MIT | LICENSE |
 | to-fast-properties | 2.0.0 | MIT | license |
 | tslib | 2.8.1 | 0BSD | LICENSE.txt |
@@ -267,7 +264,6 @@ MPL-2.0 packages, other permissive licenses and native/tool notices retain their
 | webpack-sources | 3.6.0 | MIT | LICENSE |
 | webpack | 5.105.0 | MIT | LICENSE |
 | which | 2.0.2 | ISC | LICENSE |
-| ws | 8.21.0 | MIT | LICENSE |
+| ws | 8.23.4 | MIT | LICENSE |
 | yallist | 3.1.1 | ISC | LICENSE |
-| yallist | 4.0.0 | ISC | LICENSE |
 | zod | 4.6.6 | MIT | LICENSE |

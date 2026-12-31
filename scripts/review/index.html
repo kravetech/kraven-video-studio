@@ -3,79 +3,170 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Review Studio · KVS</title>
+    <title>Review Studio</title>
+    <link href="brand.css" rel="stylesheet" />
     <link href="studio.css" rel="stylesheet" />
-    <script defer src="studio.js"></script>
+    <script src="studio.js"></script>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <header>
-      <nav>
-        <button id="home"><strong>KVS</strong> Review Studio</button
-        ><span id="connection">Local workspace</span>
+      <nav aria-label="Main">
+        <a id="home" href="#" aria-label="KVS Review Studio, all projects"><strong>KVS</strong></a>
+        <a id="nav-projects" href="#">Projects</a>
+        <a id="nav-new" href="#new">New edit</a>
+        <select id="theme" aria-label="Theme">
+          <option value="system">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
       </nav>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <div id="alert" role="alert" hidden></div>
-      <section id="dashboard">
-        <div class="bar">
-          <h1>Projects</h1>
-          <button id="refresh">Refresh</button>
+
+      <section id="library" hidden>
+        <h1 id="library-title" tabindex="-1">Projects</h1>
+        <label id="search-box" hidden><span class="sr">Search projects</span><input id="project-search" type="search" placeholder="Search projects" /></label>
+        <div id="shelf" class="tabs" role="group" aria-label="Which projects" hidden>
+          <button data-shelf="active">Active</button>
+          <button data-shelf="archived">Archived</button>
         </div>
         <div id="projects"></div>
       </section>
-      <section id="editor" hidden>
-        <button id="back">‹ All projects</button>
-        <div class="bar">
-          <div>
-            <h1 id="title"></h1>
-            <div id="status" role="status"></div>
+
+      <section id="new" hidden>
+        <h1 id="new-title" tabindex="-1">New edit</h1>
+        <form id="intake">
+          <fieldset id="recordings" hidden>
+            <legend>Recent recordings</legend>
+            <div id="recording-list"></div>
+            <button type="button" id="more-recordings" class="quiet more" hidden></button>
+          </fieldset>
+          <label>Recording<input name="folder" required placeholder="Pick one above, or paste a folder or video path" autocomplete="off" /></label>
+          <fieldset class="options">
+            <legend>Style</legend>
+            <label><input type="radio" name="skill" value="vertical-short-light-broll" checked /><span>Vertical short<small>Light B-roll cards</small></span></label>
+            <label><input type="radio" name="skill" value="vertical-short-black-broll" /><span>Vertical short<small>Black B-roll cards</small></span></label>
+            <label><input type="radio" name="skill" value="video-studio" /><span>General edit<small>Any length or shape</small></span></label>
+          </fieldset>
+          <label>Instructions <small>Optional</small><textarea name="instructions" maxlength="8000" rows="3" placeholder="Audience, target length, hook or moments to keep"></textarea></label>
+          <label>Save finished edit to <small>Optional</small><input name="finalEditedFolder" placeholder="Leave empty for your usual edited folder" autocomplete="off" /></label>
+          <div class="actions">
+            <button class="primary" type="submit" value="claude">Start with Claude</button>
+            <button type="submit" value="codex">Start with Codex</button>
+            <button type="submit" value="chat" class="quiet">Use a chat I have open</button>
           </div>
-          <button id="save" class="primary">Save revision</button>
+        </form>
+      </section>
+
+      <section id="brief" hidden>
+        <h1 id="brief-title" tabindex="-1"></h1>
+        <p id="brief-status" role="status"></p>
+        <p>Your choices open here by themselves when they are ready.</p>
+        <div class="copy"><code id="prompt"></code><button id="copy-prompt">Copy</button></div>
+        <div class="actions">
+          <button id="claude">Start with Claude</button>
+          <button id="codex">Start with Codex</button>
+          <button class="quiet archive">Archive</button>
         </div>
-        <div class="workspace">
-          <section class="monitor">
+      </section>
+
+      <section id="editor" hidden>
+        <div class="project-head">
+          <h1 id="title" tabindex="-1"></h1>
+          <nav id="steps" aria-label="Project steps">
+            <button data-step="choose"><b>1</b><span>Choose<small id="choose-state"></small></span></button>
+            <button data-step="approve"><b>2</b><span>Approve<small id="approve-state"></small></span></button>
+          </nav>
+        </div>
+
+        <div id="step-choose" class="workspace" hidden>
+          <div class="monitor">
             <div class="screen">
-              <video id="source" playsinline preload="metadata"></video>
-              <video id="card" playsinline muted hidden></video>
+              <video id="source" playsinline preload="auto"></video>
+              <video id="card" playsinline preload="auto" muted hidden></video>
               <div id="glass" hidden></div>
-              <span id="mode">Source review</span>
+              <div id="word" aria-hidden="true"></div>
             </div>
             <div class="controls">
               <button id="play">Play</button>
-              <input aria-label="Edit position" type="range" id="seek" min="0" step="10" value="0" />
+              <button id="previous" aria-label="Previous cut" title="Previous cut">‹</button>
+              <button id="following" aria-label="Next cut" title="Next cut">›</button>
+              <input aria-label="Position" type="range" id="seek" min="0" step="10" value="0" />
               <output id="clock"></output>
             </div>
-            <div id="events" aria-label="Timeline"></div>
-            <div id="word"></div>
-          </section>
-          <section class="inspector">
-            <div class="tabs">
-              <button data-tab="choices">Edit</button>
-              <button data-tab="text">Transcript</button>
-              <button data-tab="history">Compare</button>
+            <div id="timeline"></div>
+          </div>
+          <div class="inspector">
+            <div class="tabs" role="group" aria-label="What to choose">
+              <button data-tab="choices">Hook, cover, look</button>
+              <button data-tab="text">Wording<span id="fixes"></span></button>
             </div>
             <div id="choices">
               <h2>Opening hook</h2>
               <div id="hooks"></div>
               <h2>Cover</h2>
               <div id="covers"></div>
-              <div class="bar">
-                <h2>Glass B-roll</h2>
-                <div id="looks"></div>
-              </div>
-              <p id="guide"></p>
+              <h2>B-roll cards</h2>
+              <div id="looks" class="options"></div>
+              <div id="versions"><h2>Earlier versions</h2><div id="version-list"></div></div>
             </div>
             <div id="text" hidden>
-              <h2>Correct the transcript</h2>
-              <p>Choose a word to edit it. Use a timecode to hear the line.</p>
+              <p>Click a word to fix it. Click a time to hear the line.</p>
               <div id="transcript"></div>
             </div>
-            <div id="history" hidden>
-              <h2>Revision comparison</h2>
-              <div id="compare"></div>
+            <div class="save-bar">
+              <p id="status" role="status"></p>
+              <button id="undo" class="quiet" hidden>Undo changes</button>
+              <button id="save" class="primary">Save choices</button>
+              <button id="next-step" hidden>Go to Approve</button>
             </div>
-          </section>
+          </div>
         </div>
+
+        <div id="step-approve" hidden>
+          <div id="waiting" hidden>
+            <h2 id="waiting-title"></h2>
+            <p id="waiting-text" role="status"></p>
+          </div>
+          <div id="release-panel" class="workspace" hidden>
+            <div class="monitor">
+              <video id="final-preview" controls playsinline preload="metadata" aria-label="Finished video"></video>
+            </div>
+            <div class="inspector">
+              <h2 id="release-title"></h2>
+              <p id="release-note"></p>
+              <blockquote id="change-note" hidden></blockquote>
+              <form id="release-form">
+                <label>Approving as<input name="reviewer" maxlength="100" required autocomplete="off" /></label>
+                <div class="actions">
+                  <button type="submit" class="primary" id="release">Approve and release</button>
+                  <button type="button" id="ask">Ask for a change</button>
+                </div>
+              </form>
+              <form id="change-form" hidden>
+                <label>What should change?<textarea name="note" rows="4" maxlength="4000" required></textarea></label>
+                <div class="actions">
+                  <button type="submit" class="primary">Send to your assistant</button>
+                  <button type="button" id="stamp">Add video time</button>
+                  <button type="button" id="cancel-change" class="quiet">Cancel</button>
+                </div>
+              </form>
+              <p id="release-status" role="status"></p>
+              <div id="delivered" class="copy" hidden><code id="release-target"></code><button id="copy-folder">Copy</button></div>
+              <div class="tabs" role="group" aria-label="What is in the package">
+                <button data-detail="final-captions">Captions and cuts</button>
+                <button data-detail="final-cover-box">Cover</button>
+                <button data-detail="final-post-box">Post</button>
+              </div>
+              <div id="final-captions"></div>
+              <div id="final-cover-box" hidden><img id="final-cover" alt="Cover of the finished video" /></div>
+              <div id="final-post-box" hidden><pre id="final-post"></pre><button id="copy-post">Copy post</button></div>
+            </div>
+          </div>
+        </div>
+        <p class="foot"><button class="quiet archive">Archive project</button></p>
       </section>
     </main>
   </body>

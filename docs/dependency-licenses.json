@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "platform": "win32-x64",
-  "lockSha256": "883690fc7543ce6fca13775583b60a152293b4100f8c4ce85990230f86a19c81",
+  "lockSha256": "9d2b644655f65f873e489df15dccb6a91dfb1b0491eeb6147ea9f7603fbac5c9",
   "method": "installed package.json and top-level license/notice files; no pnpm store-index dependency",
   "packages": [
     {
@@ -1440,7 +1440,7 @@
     },
     {
       "name": "cross-spawn",
-      "version": "7.0.6",
+      "version": "7.1.1",
       "license": "MIT",
       "licenseFiles": [
         {
@@ -1448,7 +1448,7 @@
           "sha256": "aaa78451b6fecd1b9c4594c796c133c0e90cad100372ff8bc6de615e9ef9adf1"
         }
       ],
-      "packageJsonSha256": "2e106cd9b4ae4e34ead35218371a0d4e172da72515a4f8f97d69a2e1fe3dee82"
+      "packageJsonSha256": "80e326ff59f86b09a9bab36800cdc1b40f5e796539c966103c5305d7990b7be1"
     },
     {
       "name": "css-loader",
@@ -1461,13 +1461,6 @@
         }
       ],
       "packageJsonSha256": "f81e5d3ba9c7bcaf1dd063c4f5c81c8baacdd6041d1f84c50d8e8558ab5e6658"
-    },
-    {
-      "name": "cssesc",
-      "version": "3.0.0",
-      "license": "MIT",
-      "licenseFiles": [],
-      "packageJsonSha256": "23f134be44f2877c298ca56c5464ebbe190ddb49c3ce9b82be3c73a64512d014"
     },
     {
       "name": "csstype",
@@ -1953,7 +1946,7 @@
     },
     {
       "name": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "license": "MIT",
       "licenseFiles": [
         {
@@ -1961,7 +1954,7 @@
           "sha256": "a07bc24468b9654ce76a547d47a2db282d07733b715db4c73a98bd63961f9550"
         }
       ],
-      "packageJsonSha256": "3eeb05aa0ceb4c3686e44c9b5d9b88f914b099ba9a7426b36947e65c6373d9a5"
+      "packageJsonSha256": "ac45cef1b096171fdc6e35805928607f3e20fb435f212b86d665feecb861abc6"
     },
     {
       "name": "jsesc",
@@ -2096,18 +2089,6 @@
         }
       ],
       "packageJsonSha256": "f5a3379f52a453412f5d8551bf11fa0bef4316cc88645c9d190a017e1c58a4c2"
-    },
-    {
-      "name": "lru-cache",
-      "version": "6.0.0",
-      "license": "ISC",
-      "licenseFiles": [
-        {
-          "name": "LICENSE",
-          "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-        }
-      ],
-      "packageJsonSha256": "b06071b99bebe6cc7f7716f65ed4f36ff54aaf78d74ea0bec72f9029a8e2c215"
     },
     {
       "name": "magic-string",
@@ -2411,10 +2392,10 @@
     },
     {
       "name": "postcss-selector-parser",
-      "version": "7.1.7",
+      "version": "7.1.8",
       "license": "MIT",
       "licenseFiles": [],
-      "packageJsonSha256": "14dacd0438aa097cb465a1ed72e50e61ab3c326915e5065013d90e2d356405eb"
+      "packageJsonSha256": "de13f0d43397c7450cdefe6014bbb00b833ec734b27e4ec06470e24c7ce4e8e7"
     },
     {
       "name": "postcss-value-parser",
@@ -2574,7 +2555,7 @@
     },
     {
       "name": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "license": "ISC",
       "licenseFiles": [
         {
@@ -2582,11 +2563,11 @@
           "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
         }
       ],
-      "packageJsonSha256": "aa906c5bf8a2fa68683cae07d18553ae2538ed0d5a567911980b2ef25ee8b9ba"
+      "packageJsonSha256": "03f32b666a4074f1ffce42e34e995cb17b5115adacf6377f48ad9485684aea6e"
     },
     {
       "name": "semver",
-      "version": "7.5.3",
+      "version": "7.8.6",
       "license": "ISC",
       "licenseFiles": [
         {
@@ -2594,19 +2575,7 @@
           "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
         }
       ],
-      "packageJsonSha256": "d22298109e437f5b02f1b7be3ebd4de7cc0a4aebfffcc385e234222a26927a37"
-    },
-    {
-      "name": "semver",
-      "version": "7.8.5",
-      "license": "ISC",
-      "licenseFiles": [
-        {
-          "name": "LICENSE",
-          "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-        }
-      ],
-      "packageJsonSha256": "7c94cb7f2a53c27b20d76386ec144c062894dbcc909cfabd0f728c37874b1776"
+      "packageJsonSha256": "0a3f93689bb0be4e2fcdabc585da62ae24695f1abefc6974d68968c8918af381"
     },
     {
       "name": "shebang-command",
@@ -2821,7 +2790,7 @@
     },
     {
       "name": "terser",
-      "version": "5.51.2",
+      "version": "5.51.3",
       "license": "BSD-2-Clause",
       "licenseFiles": [
         {
@@ -2829,7 +2798,7 @@
           "sha256": "901d0a7fcaccaae9917d165039c0473c354e5da2e0e94140dde67aad9ffb19da"
         }
       ],
-      "packageJsonSha256": "22ac1ee8fda1c4088a9d1615c5aacaa0562939d89dce2ff8bdfae7b3ff029067"
+      "packageJsonSha256": "ce93a12973058a6960d9ab19ab829d1a29d4c5872d54b7bb4b5264aa2141c5d5"
     },
     {
       "name": "tiny-invariant",
@@ -2965,7 +2934,7 @@
     },
     {
       "name": "ws",
-      "version": "8.21.0",
+      "version": "8.23.4",
       "license": "MIT",
       "licenseFiles": [
         {
@@ -2973,7 +2942,7 @@
           "sha256": "2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef"
         }
       ],
-      "packageJsonSha256": "584ce6e7516587ba249dc910b0c04e2753f6b3f451fc3a5bc324f7735bdacc71"
+      "packageJsonSha256": "70fb17fd7402375eae4abad2807c0fde68f00f63b94b73597d5cb41b23cca9cf"
     },
     {
       "name": "yallist",
@@ -2986,18 +2955,6 @@
         }
       ],
       "packageJsonSha256": "27699a6415a43f128c0e8ddcd5bf6e265f6cf3a581a9d959c11b977244fadc34"
-    },
-    {
-      "name": "yallist",
-      "version": "4.0.0",
-      "license": "ISC",
-      "licenseFiles": [
-        {
-          "name": "LICENSE",
-          "sha256": "4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b"
-        }
-      ],
-      "packageJsonSha256": "c56b604bce814520105739e9559142ea9d4417454ebb933fd5687ca1d8d89bd5"
     },
     {
       "name": "zod",

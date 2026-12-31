@@ -22,6 +22,10 @@ export const captionedClipSchema = z.object({
   calloutsSrc: z.string().optional(),
   // Renders an unreviewed transcript with a visible label. Never for publishing.
   previewUnreviewed: z.boolean(),
+  // Renders the clean final picture for the owner's single final approval in
+  // Review Studio. render-final records it as pending; release refuses it until
+  // the owner approves that exact package.
+  forApproval: z.boolean().optional(),
   // Output frame rate; match the source (e.g. 59.94 for 60000/1001 footage). Default 30.
   fps: z.number().positive().optional(),
   // Default effect gains are calibrated against a voice at the house target.
@@ -69,11 +73,12 @@ export const calculateCaptionedClipMetadata: CalculateMetadataFunction<Props> = 
     fetch(staticFile(props.captionsSrc)).then((r) => r.json() as Promise<CaptionFile>),
     props.calloutsSrc ? fetch(staticFile(props.calloutsSrc)).then((r) => r.json() as Promise<{ callouts?: unknown; broll?: unknown; brollLook?: unknown; zooms?: unknown; sfx?: unknown }>) : null,
   ]);
-  // Design-system rule: never render final captions unless human approval
-  // matches this exact text and timing.
+  // Design-system rule: never deliver captions without human approval of this
+  // exact text and timing. It comes before the render, or (forApproval) with
+  // the owner's approval of the finished package.
   const state = await reviewState(file);
   const reviewed = state === "approved";
-  if (!reviewed && !props.previewUnreviewed) {
+  if (!reviewed && !props.previewUnreviewed && !props.forApproval) {
     throw new Error(`${props.captionsSrc}: ${REVIEW_MESSAGES[state]} For a labeled preview, pass previewUnreviewed: true.`);
   }
   // The canvas is the master's output profile; a master no profile matches
@@ -105,9 +110,9 @@ export const calculateCaptionedClipMetadata: CalculateMetadataFunction<Props> = 
   };
 };
 
-export const CaptionedClip: React.FC<Props> = ({ videoSrc, captions, callouts, brollCues, zooms, sfx, sfxScale, reviewed, state, graphicsDraft }) => {
+export const CaptionedClip: React.FC<Props> = ({ videoSrc, captions, callouts, brollCues, zooms, sfx, sfxScale, reviewed, state, graphicsDraft, forApproval }) => {
   const cutaway = useCutawayActive(brollCues ?? []);
-  const label = !reviewed ? PREVIEW_LABEL[state ?? "needs-review"] : graphicsDraft ? "Graphics not designed for this format · preview only" : null;
+  const label = !reviewed && !forApproval ? PREVIEW_LABEL[state ?? "needs-review"] : graphicsDraft ? "Graphics not designed for this format · preview only" : null;
   return (
     <AbsoluteFill>
       <ZoomedVideo src={videoSrc} zooms={zooms ?? []} />

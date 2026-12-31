@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "productVersion": "1.2.0",
+  "productVersion": "1.11.2",
   "node": {
     "id": "node-24.22.2",
     "version": "24.22.2",

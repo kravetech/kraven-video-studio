@@ -248,7 +248,7 @@ const qc=analyzeCuts(`${base}.cuts.json`,{reviewPath:edit.cutReview});
 ensureSafeOutput(`${base}.cut-qc.json`,{sources:[src,editPath,`${base}.cuts.json`,edit.cutReview].filter(Boolean),force:args.includes('--force')});
 writeFileSync(`${base}.cut-qc.json`,JSON.stringify(qc,null,2)+'\n');
 console.log(`Cut QC: ${qc.status}; ${qc.coverage.analyzed}/${qc.coverage.totalEdges} edges analyzed, ${qc.coverage.sourceBoundaries} file boundaries, ${qc.coverage.contiguous} contiguous edges.`);
-if(qc.status!=='pass') {console.error(`Master retained for preview. Correct/listen to ${qc.unresolved.join(', ')} and rerun cut QC. No automatic listening approval.`);process.exitCode=1;}
+if(qc.status!=='pass') {console.error(`Loudness flags at ${qc.unresolved.join(', ')}. Check these on the spectrogram sheets (pnpm cuts:sheet) and fix every cut word; the owner's final approval covers the rest. A flag is not a verdict.`);process.exitCode=1;}
 if(unresolvedFraming.length) {console.error(`Master retained for preview: framing still unresolved for ${unresolvedFraming.join(', ')}. Those shots rendered on their measured proposal, which nobody has accepted. Record a decision and assemble again.`);process.exitCode=1;}
 if(framingResult) console.log(`Framing: ${framingResult.candidates} reviewed shots (${framingResult.status}).`);
 // The delivered mix is measured above rather than assumed from the

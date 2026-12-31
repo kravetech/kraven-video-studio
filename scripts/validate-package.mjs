@@ -6,7 +6,8 @@ import { takeForEdit, checkEditorial } from './lib/editorial-review.mjs';
 // Validates a finished delivery package without changing any delivered file:
 // required files present; the video fully decodes at 1080x1920 with the
 // master's frame rate and duration, final mixed sound against the house profile;
-// the transcript's approval is current; the SRT matches the approved
+// the transcript's approval is current, or recorded as awaiting the owner's
+// final approval (render:final --for-approval); the SRT matches the approved
 // transcript byte for byte and ends inside the video; the cover and post are
 // well formed. Writes validation.json (results and file hashes) for release.
 //
@@ -14,7 +15,7 @@ import { takeForEdit, checkEditorial } from './lib/editorial-review.mjs';
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { REVIEW_MESSAGES, reviewState } from "../src/captions/review.ts";
+import { REVIEW_MESSAGES, reviewState, textHash, timingHash } from "../src/captions/review.ts";
 import { DISCORD, fingerprint, packageFiles, packageProject } from "./lib/package.mjs";
 import { captionsToSrt } from "./lib/srt.mjs";
 import { snapshotFile, verifyRenderRecord } from './lib/render-record.mjs';
@@ -52,12 +53,13 @@ try {
   inputs = { ...record.inputs, source: snapshotFile(project.source) };
   check('render: video and current inputs match the render record', true);
 } catch (error) { check('render: video and current inputs match the render record', false, error.message); }
+const pending = renderRecord?.approval === 'pending';
 let cutQc,takeReview,pacingReview;
 if(pkg.records.cuts) {
   try {
     if(cuts?.source!==project.source)throw new Error('Cut list source differs from the project source.');
     cutQc=analyzeCuts(pkg.records.cuts,{reviewPath:project.cutReview});
-    requireCutQc(cutQc);
+    if(!pending)requireCutQc(cutQc);
     takeReview=takeForEdit({...cuts,segments:cuts.clips},{final:true});
     for(const [role,current] of Object.entries(takeReview.inputs))if(renderRecord?.inputs?.[role]?.sha256!==current.sha256)throw new Error(`Take review ${role} differs from the render. Render and validate again.`);
     for(const [role,current] of [['cutList',cutQc.cuts],['cutSource',cutQc.source],...(cutQc.review?[['cutReview',cutQc.review]]:[])]) {
@@ -65,11 +67,12 @@ if(pkg.records.cuts) {
       if(rendered?.sha256!==current.sha256||rendered?.bytes!==current.bytes)throw new Error(`Cut QC ${role} differs from the rendered input; render and validate again.`);
     }
     if(inputs) {inputs.cutList=cutQc.cuts;inputs.cutSource=cutQc.source;if(cutQc.review)inputs.cutReview=cutQc.review;}
-    check('cut QC: current source and every declared edge analyzed or explicitly accounted for',true,`${cutQc.coverage.analyzed}/${cutQc.coverage.totalEdges} acoustically analyzed; file/contiguous boundaries reported separately`);
+    check('cut QC: current source and every declared edge analyzed or explicitly accounted for',true,`${cutQc.coverage.analyzed}/${cutQc.coverage.totalEdges} acoustically analyzed; file/contiguous boundaries reported separately${cutQc.unresolved.length?`; ${cutQc.unresolved.length} flagged edges await the owner's final approval`:''}`);
   } catch(error) {check('cut QC: current source and every declared edge analyzed or explicitly accounted for',false,error.message);}
 }
-try {
-  if(!project.pacingReview||!project.pacingDecisions)throw new Error('Final pacing review and decisions are required. Run pnpm pacing:review on the rendered video.');
+// Optional: a package that names a pacing review must have a current, resolved one.
+if(project.pacingReview||project.pacingDecisions)try {
+  if(!project.pacingReview||!project.pacingDecisions)throw new Error('Name both pacingReview and pacingDecisions, or neither.');
   pacingReview=checkEditorial(project.pacingReview,project.pacingDecisions,{kind:'pacing',final:true});
   if(pacingReview.inputs['pacing:video'].sha256!==snapshotFile(pkg.upload.video).sha256||pacingReview.inputs['pacing:captions'].sha256!==snapshotFile(capPath).sha256)throw new Error('Pacing review belongs to a different video or transcript.');
   if(renderRecord?.inputs?.edit&&pacingReview.inputs['pacing:edit']?.sha256!==renderRecord.inputs.edit.sha256)throw new Error('Pacing review must use the rendered edit/cue file.');
@@ -112,14 +115,15 @@ if (existsSync(pkg.upload.video)) {
 // 3. Transcript approval and SRT.
 const file = JSON.parse(readFileSync(capPath, "utf8"));
 const state = await reviewState(file);
-check("transcript: approval matches its text and timing", state === "approved", state === "approved" ? `approved by ${file.review.reviewedBy}` : `${state}: ${REVIEW_MESSAGES[state]}`);
+if (pending && state !== "approved") check("transcript: awaiting the owner's final approval", true, "approved together with the finished package in Review Studio");
+else check("transcript: approval matches its text and timing", state === "approved", state === "approved" ? `approved by ${file.review.reviewedBy}` : `${state}: ${REVIEW_MESSAGES[state]}`);
 if (existsSync(pkg.upload.srt)) {
   // Either the plain export or the export clamped to this video's length.
   const delivered = readFileSync(pkg.upload.srt, "utf8");
   const plain = captionsToSrt(file.captions);
   const clamped = Number.isNaN(videoSec) ? plain : captionsToSrt(file.captions, { endMs: videoSec * 1000 });
   const match = delivered === clamped.srt ? clamped : delivered === plain.srt ? plain : null;
-  check("srt: identical to the approved transcript's export", Boolean(match), match === clamped && clamped !== plain ? "clamped to the video's end" : "regenerated with the shared grouping");
+  check("srt: identical to the transcript's export", Boolean(match), match === clamped && clamped !== plain ? "clamped to the video's end" : "regenerated with the shared grouping");
   const lastEndMs = (match ?? plain).lastEndMs;
   // SRT times are in milliseconds and renders end on a frame, so allow one frame.
   const frame = 1 / frameRate(masterFps);
@@ -144,6 +148,12 @@ if (pkg.upload.post && existsSync(pkg.upload.post)) {
 check(`graphics: ${profile.id} design approved by the owner`, profile.graphicsApproved, profile.graphicsApproved ? "" : "16:9 captions, callouts and thumbnail still need design approval");
 
 const passed = checks.every((c) => c.ok);
+// What the owner has not approved yet. Release refuses the package without the
+// dashboard approval that covers it.
+const awaitingApproval = pending ? {
+  transcript: state === "approved" ? null : { textHash: await textHash(file.captions), timingHash: await timingHash(file.captions) },
+  cutEdges: cutQc?.unresolved ?? [],
+} : undefined;
 const result = {
   package: path.resolve(dir),
   checkedAt: new Date().toISOString(),
@@ -152,6 +162,7 @@ const result = {
   ...(cutQc?{cutQc}:{}),
   ...(takeReview?{takeReview}:{}),
   ...(pacingReview?{pacingReview}:{}),
+  ...(awaitingApproval?{awaitingApproval}:{}),
   result: passed ? "pass" : "fail",
   checks,
   files: fingerprint({ ...pkg.upload, ...pkg.records }),

@@ -17,6 +17,8 @@ function fixture(t){
     assert.ok(!fs.lstatSync(root).isSymbolicLink());fs.rmSync(root,{recursive:true,force:true});
   });
   fs.mkdirSync(path.join(root,'installer'));
+  fs.mkdirSync(path.join(root,'docs'));
+  fs.writeFileSync(path.join(root,'docs/VERSIONING.md'),'Current source version: **1.0.0-rc.8**');
   fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({name:'fixture',version:'1.0.0-rc.8'}));
   fs.writeFileSync(path.join(root,'installer/toolchain.lock.json'),JSON.stringify({productVersion:'1.0.0-rc.8'}));
   for(const n of ['README.md','INSTALL.md','ARCHITECTURE.md'])fs.writeFileSync(path.join(root,n),'Current **1.0.0-rc.8**\n');
@@ -34,6 +36,9 @@ test('strict SemVer ordering handles numeric prereleases and rejects misleading 
 test('version gate refuses installer, changelog and tag drift',t=>{
   const root=fixture(t);assert.equal(checkVersion(root,{tag:'v1.0.0-rc.8'}),'1.0.0-rc.8');
   assert.throws(()=>checkVersion(root,{tag:'v1.0.0'}),/Tag/);
+  fs.writeFileSync(path.join(root,'docs/VERSIONING.md'),'Current source version: **0.9.0**; example **1.0.0-rc.8**');
+  assert.throws(()=>checkVersion(root),/VERSIONING/);
+  fs.writeFileSync(path.join(root,'docs/VERSIONING.md'),'Current source version: **1.0.0-rc.8**');
   fs.writeFileSync(path.join(root,'installer/toolchain.lock.json'),'{"productVersion":"1.0.0"}');
   assert.throws(()=>checkVersion(root),/Installer/);
   fs.writeFileSync(path.join(root,'installer/toolchain.lock.json'),'{"productVersion":"1.0.0-rc.8"}');

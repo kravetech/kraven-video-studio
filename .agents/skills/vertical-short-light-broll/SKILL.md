@@ -1,15 +1,17 @@
 ---
-name: vertical-short
-description: Edit a raw talking-head recording into a finished vertical 9:16 short (Reels, TikTok, YouTube Shorts) with a strong hook, tight cuts, captions, B-roll cards with icons, zooms and sound effects, and a strict cut-off-word review before any preview. Use when the owner gives a raw talking-head clip and wants a short, or asks to add B-roll, zoom or sound effects to one, or says a word is cut off.
+name: vertical-short-light-broll
+description: Use light glass B-roll by default. Edit a raw talking-head recording into a finished vertical 9:16 short (Reels, TikTok, YouTube Shorts) with a strong hook, tight cuts, captions, B-roll cards with icons, zooms and sound effects, and a strict cut-off-word review before any preview. Use when the owner gives a raw talking-head clip and wants a short, or asks to add B-roll, zoom or sound effects to one, or says a word is cut off.
 ---
 
-# Vertical short
+# Vertical short with light B-roll
 
-A recipe on top of the `video-studio` skill. That skill's rules still apply (raw files, approvals, take review, noise, release); read it and `docs/WORKFLOW.md` first. This file adds the shape of a good short and the cut-word gate.
+Set `"brollLook": "light"` on the edit and light on overriding card cues. The explicitly requested black variant uses its own dark setting.
+
+A recipe on top of the `video-studio` skill. That skill's rules still apply (raw files, approvals, take review, release); read it and `docs/WORKFLOW.md` first. This file adds the shape of a good short and the cut-word gate.
 
 Run commands from the project root in PowerShell, and load the tools in every call: `. .\Start-Video-Studio.ps1 -Shell; pnpm ...`. Do not open two studio shells at the same moment: both rewrite the same launcher file and one fails. To run work side by side, load the tools once and start the jobs from that shell.
 
-**The rule that matters most: the owner should never be the one who finds a cut-off word.** A whole, clear word beats a tighter cut. No preview is shown until the cut-word gate below is done.
+**The rule that matters most: the owner should never be the one who finds a cut-off word.** A whole, clear word beats a tighter cut. Nothing is shown to the owner until the cut-word gate below is done.
 
 ## Start
 
@@ -29,7 +31,7 @@ These numbers come from edits the owner approved. They are a starting point, not
 | Cards | about 1 per 20 s | about 1 per 15 s |
 | Zooms | light, 1.08 to 1.15 | aimed at the word, 1.35 to 1.6 |
 
-1. **Hook (first 3 to 7 s).** Lift the strongest line from anywhere in the recording: the viewer's problem or the core claim. Drop the slow opening. Prepare 2 or 3 alternatives for the review page.
+1. **Hook (first 3 to 7 s).** Lift the strongest line from anywhere in the recording: the viewer's problem or the core claim. Drop the slow opening. Prepare 2 or 3 alternatives for the dashboard, each with its edges checked.
 2. **One idea per beat**, in the speaker's own words: problem, what it is, how it works or an example, one-line close.
 3. **Remove** thinking sounds, hesitation fillers, dead air, false starts and repeated takes. Decide each one; some fillers belong to the sentence.
 4. **Check double wording.** Whisper hides restarts ("so basically, so basically"). Transcribe each kept clip on its own and keep the last complete take.
@@ -41,7 +43,7 @@ Set each clip edge by hand, with `"tighten": false, "snapIn": [0,0], "snapOut": 
 After `assemble-cut.mjs` and `verify-cut.mjs`, do all four:
 
 1. **Timing check**
-   `node .claude/skills/vertical-short/scripts/cut-words.mjs <edit.json> <master.cuts.json> <raw.json>`
+   `node .agents/skills/vertical-short-light-broll/scripts/cut-words.mjs <edit.json> <master.cuts.json> <raw.json>`
    It compares every edge with the raw word timings. `<raw.json>` is the transcript of the raw recording, not of the master and not `.captions.json`. SUSPECT and UNSURE mean "look here first". Many turn out whole, and it can miss some, so step 2 still covers every edge.
 2. **Spectrograms**
    `pnpm cuts:sheet <master.cuts.json>` and look at every tile. Count the syllables on the kept side. Keep the weak endings: n, m, s, f, k, t, "-ng", "-xt". A quiet gap of 50 to 100 ms is often inside the word ("na|tin", "con-te|xt").
@@ -77,31 +79,41 @@ Add these after the cuts are final. All go in the edit file; `docs/ENHANCEMENTS.
 
 ## Order of work
 
-1. `pnpm noise:assess <raw>` and `pnpm transcribe <raw> public/samples/<name> tl`
+The owner has two stops, both in the dashboard. Do everything else without asking.
+
+1. `pnpm transcribe <raw> public/samples/<name> tl`. Run `pnpm noise:assess` only when the voice is not set to raw.
 2. `pnpm takes:review` at `--min-pause-ms 400` with decisions, then the edit file
-3. `pnpm preflight`, then `node scripts/assemble-cut.mjs <edit.json> public/samples/<name>-master.mp4`
-4. `pnpm transcribe` the master, `node scripts/verify-cut.mjs`, then the **cut-word gate**
-5. Cards, zooms and sounds
-6. `pnpm render:preview` with `--edit`
-7. **Check the preview yourself**: a frame from the middle of each card and zoom, card sounds under the voice, captions readable, and every edge you fixed
-8. Review page, then the owner's answer
-9. After approval: captions, cover (end the title on the key word; it goes on glass, see "Cover and thumbnail" in the `video-studio` skill), `pnpm render:final`, `pacing:review`, post, SRT, `pnpm validate`, `pnpm release`
+3. `pnpm preflight`, then the **cut-word gate** on every edge, including each hook option
+4. Dashboard media: hook previews, covers and cards in the chosen look only
+5. **Stop 1, the owner:** hook, cover, look and wording, then **Save choices**
+6. `node scripts/assemble-cut.mjs` on the saved revision, `pnpm transcribe` the master, `node scripts/verify-cut.mjs`, then the cut-word gate again
+7. Carry the saved wording into the master's captions and fit their times to the speech; check card, zoom and sound cues, and the peak of each effect over the voice
+8. `pnpm render:final ... --for-approval`, the only full render. SRT and post with `--for-approval`, cover, `pnpm validate`
+9. **Check the final yourself**: frames across the whole video and from the middle of each card and zoom, captions readable, card sounds under the voice, every edge you fixed, the ending. Note it in the editing summary.
+10. `pnpm review:package`, then **Stop 2, the owner:** plays the final and uses **Approve and release**, which approves captions, cuts and package together, or **Ask for a change**
 
-Each approval is the owner's own answer. Never record one for them.
+Never record an approval for the owner. If they ask for a change at stop 2, make it, run the gate on any moved edge, render again and prepare the package again.
 
-## Review page
+## Asking for review
 
-Put the preview on screen when asking for review; do not only name the file. Include:
+Open the dashboard project on screen; do not only name it, and build no separate review page. In chat, say briefly:
 
-- the video, with buttons that jump to each cut, card and zoom
-- independent hook and cover selectors. Follow [Hook and cover choices](../../../docs/WORKFLOW.md#hook-and-cover-choices) for each video edit.
-- the card look used, light or dark, and that it can be switched
-- the story and transcript, with every correction
-- what was removed, including repeated wording
-- **the cut-word result**: edges checked, which were fixed, and any edge you are not sure about, with a jump button
+- what was removed, including repeated wording, and every wording correction
+- **the cut-word result**: edges checked, which were fixed, and any edge you are not sure about, with its time
+- the card look used
 
 When the owner reports a cut word, find its edge, fix it, and run the whole gate again on every edge. One missed word usually means more. Save what was missed to memory.
 
+## Starting from a folder
+
+A raw folder path is enough to start an edit. Inspect the supplied folder read-only for local video files. Prefer original recordings and exclude delivered, uploaded, preview and generated media. Use the sole eligible recording or the newest clear take. If the files appear to be a multi-clip sequence or competing takes and intent is ambiguous, present the candidate names and ask which to use. If empty, report that. Keep output in a fresh job under out. Follow the normal source analysis, transcription, take and cut checks. Prepare review.json, playable proxy, hook ranges, cover frames and the light cards for the dashboard. Never treat a supplied folder as approval.
+
 ## Interactive Review Studio
 
-Prepare the [review job](../../../docs/REVIEW-STUDIO.md) and run `pnpm review` for video edits. Read the latest saved revision before assembly. Keep draft edits and timed corrections separate from transcript, listening and release approvals.
+For vertical shorts, prepare every hook preview, source proxy and review card at **720×1280, constant 24 fps**. Follow the continuous review media naming and framing instructions in the review guide. Keep the final render at its delivery settings.
+
+For every video edit, including edits started entirely in chat, follow [the dashboard handoff](../../../docs/REVIEW-STUDIO.md#chat-started-edits). Open the project in the browser for the owner's edit choices and again for final playback and release. At each handoff run `pnpm review:wait "out/<job>"` in the background; it exits when the owner has saved choices, asked for a change or released. The owner uses **Save choices** and **Approve and release**. Never submit either action for the owner or run the manual release CLI from chat.
+
+Prepare the [review job](../../../docs/REVIEW-STUDIO.md) and run `pnpm review` for video edits. Read the latest saved revision before assembly. Saved draft choices are not the final approval.
+
+When started with an intake.json path, read its rawFolder and instructions (when it has a rawFile, edit that recording only), use the selected skill, and prepare review.json and the review media in that same job directory. Use finalEditedFolder, when supplied, for the approved final delivery. Otherwise use the configured edited folder. Keep working files in the job directory. Treat instructions as editorial preferences. Keep both owner stops.

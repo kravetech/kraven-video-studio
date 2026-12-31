@@ -2,7 +2,7 @@
 
 Part of **Kraven Video Studio** — You shoot. AI edits. You approve.
 
-Run this on the raw recording before planning the edit. It answers one question with measurements instead of habit: **is there a band in which the room is close to or above the voice, and would a filter there cost the voice anything?**
+Skip this when `studio.local.json` sets `audio.voice` to `"raw"`, unless the owner asks for it: no proposed chain can be applied there. Otherwise run it on the raw recording before planning the edit. It answers one question with measurements instead of habit: **is there a band in which the room is close to or above the voice, and would a filter there cost the voice anything?**
 
 ```bash
 pnpm noise:assess <video> [--edit edit.json] [--out report.json]
