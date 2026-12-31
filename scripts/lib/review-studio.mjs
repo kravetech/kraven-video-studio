@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { assertSafeOutput, physicalPath } from './guard.mjs';
 import { cardTiming } from './broll-plan.mjs';
 import { assertCardTiming } from '../../src/broll/validation.ts';
@@ -87,6 +88,19 @@ export function openProject(directory) {
     fingerprint.update(JSON.stringify([path.basename(file), stat.size, stat.mtimeMs]));
   }
   const version = fingerprint.digest('hex');
+  // Optional review encodes contain the selected hook and body in edit order.
+  // Bind them to the input fingerprint without changing saved revision identity.
+  for (const hook of hooks) {
+    const name = 'cut-' + version + '-' + hook.id + '.mp4';
+    if (fs.existsSync(path.join(dir,name))) media.set('cut-' + hook.id, localFile(dir,name,/\.mp4$/i));
+  }
+  // A lighter card proxy is a playback derivative of the fingerprinted card.
+  for (const [index, card] of (spec.cards ?? []).entries()) {
+    for (const look of ['light','dark']) {
+      const name = 'card-' + version + '-' + look + index + '-720p24.mp4';
+      if (card[look] && fs.existsSync(path.join(dir,name))) media.set(look + index,localFile(dir,name,/\.mp4$/i));
+    }
+  }
   const historyRoot = path.join(dir, 'revisions');
   requireInput(physicalPath(historyRoot) === historyRoot);
   const history = [];
@@ -193,6 +207,7 @@ export function regenerate(project, selection) {
       const text = (corrections[id] ?? word.text).trim();
       words.push({
         id,
+        original: word.text.trim(),
         text: ' ' + text,
         startMs,
         endMs,
@@ -228,16 +243,16 @@ export function saveRevision(project, request) {
   const { hook, cover, look, corrections } = request;
   const selection = { hook, cover, look, corrections };
   const latest = history.at(-1);
-  if (request.version !== version || request.base !== history.length) {
-    if (
-      latest &&
-      request.version === version &&
-      request.base === history.length - 1 &&
-      JSON.stringify(selection) === JSON.stringify(latest.selection)
-    )
-      return latest;
-    throw new Error('Revision conflict');
-  }
+  // Saving unchanged choices (or retrying a save) keeps the current revision, so
+  // a prepared final package stays valid.
+  if (
+    latest &&
+    request.version === version &&
+    [history.length, history.length - 1].includes(request.base) &&
+    isDeepStrictEqual(selection, latest.selection)
+  )
+    return latest;
+  if (request.version !== version || request.base !== history.length) throw new Error('Revision conflict');
   const { edit, words, duration } = regenerate(project, selection);
   const revision = history.length + 1;
   const record = { revision, version, selection, savedAt: new Date().toISOString() };
@@ -253,7 +268,7 @@ export function saveRevision(project, request) {
     write('captions.json', {
       review: { status: 'needs-review', reviewedBy: null, reviewedAt: null },
       timingBounds: { durationMs: duration, source: 'review-draft' },
-      captions: words.map(({ id, ...word }) => word),
+      captions: words.map(({ id, original, ...word }) => word),
     });
     fs.copyFileSync(media.get('cover-' + cover), path.join(temp, 'cover.jpg'));
     write('selection.json', record);

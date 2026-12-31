@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { startReview } from '../scripts/review.mjs';
 import { openProject, saveRevision } from '../scripts/lib/review-studio.mjs';
+import { nextEvent } from '../scripts/review-wait.mjs';
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'review-'));
@@ -75,6 +76,10 @@ test('choices regenerate retimed drafts atomically and retain previous revisions
   assert.equal(saveRevision(saved, update).revision, 2);
   assert.throws(() => saveRevision(saved, { ...update, look: 'light' }), /conflict/);
   assert.throws(() => saveRevision(saved, { ...update, base: 2, corrections: { 999: 'invalid' } }));
+  // Unchanged choices keep the revision, whatever order the fields arrive in.
+  const { hook, cover, look, corrections } = update;
+  assert.equal(saveRevision(saved, { base: 2, corrections, look, cover, hook, version: saved.version }).revision, 2);
+  assert.throws(() => saveRevision(saved, { ...update, base: 0 }), /conflict/);
   assert.equal(openProject(dir).history.length, 2);
 });
 
@@ -107,4 +112,70 @@ test('only local job assets and valid session writes are available', async (t) =
   assert.equal(openProject(dir).history.length, 1);
   fs.writeFileSync(path.join(dir, 'review.json'), JSON.stringify({ ...spec, video: '../outside.mp4' }));
   assert.throws(() => openProject(dir));
+});
+
+test('the project list says who acts next and archiving is reversible', async (t) => {
+  const { root, dir } = fixture(t);
+  const brief = 'edit-' + 'a'.repeat(24);
+  fs.mkdirSync(path.join(root, brief));
+  fs.writeFileSync(path.join(root, brief, 'intake.json'), JSON.stringify({ rawFolder: 'raw', createdAt: new Date().toISOString() }));
+  const { server, url } = await startReview(root);
+  t.after(() => server.close());
+  const origin = new URL(url).origin;
+  const post = (route, body) => fetch(url + 'projects/' + route, { method: 'POST', headers: { origin, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const row = async id => (await (await fetch(url + 'projects')).json()).find(item => item.id === id);
+  assert.equal((await row('sample')).stage, 'choose');
+  assert.equal((await row(brief)).stage, 'brief');
+  const project = openProject(dir);
+  saveRevision(project, { version: project.version, base: 0, ...project.initial });
+  assert.equal((await row('sample')).stage, 'making');
+  for (const id of ['sample', brief]) {
+    assert.equal((await post(id + '/archive', { archived: true })).status, 200);
+    assert.equal((await row(id)).archived, true);
+    assert.equal((await post(id + '/archive', { archived: false })).status, 200);
+    assert.equal((await row(id)).archived, false);
+  }
+  assert.equal((await post('sample/archive', { archived: 'yes' })).status, 400);
+  assert.equal((await post(brief + '/save', {})).status, 404);
+  // Nothing to change until a finished package is waiting.
+  assert.equal((await post('sample/changes', { token: 'x', note: 'Fix' })).status, 409);
+  assert.equal(fs.existsSync(path.join(dir, 'changes')), false);
+});
+
+test('the assistant hears about each saved revision once', (t) => {
+  const { dir } = fixture(t);
+  assert.equal(nextEvent(dir), null);
+  const first = openProject(dir);
+  saveRevision(first, { version: first.version, base: 0, ...first.initial });
+  const event = nextEvent(dir);
+  assert.equal(event.event, 'revision');
+  assert.equal(event.revision, 1);
+  assert.ok(fs.existsSync(path.join(event.folder, 'edit.json')));
+  assert.equal(nextEvent(dir), null);
+  const second = openProject(dir);
+  saveRevision(second, { version: second.version, base: 1, ...second.initial, hook: 'H2' });
+  assert.equal(nextEvent(dir).revision, 2);
+  // The original wording stays in the dashboard and out of the caption file.
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'revisions/r000002/captions.json'), 'utf8'));
+  assert.equal(Object.hasOwn(saved.captions[0], 'original'), false);
+});
+
+test('a single recording can be picked, and other files cannot', async (t) => {
+  const { root } = fixture(t);
+  const raw = fs.mkdtempSync(path.join(os.tmpdir(), 'raw-'));
+  t.after(() => fs.rmSync(raw, { recursive: true, force: true }));
+  for (const name of ['take.mp4', 'notes.txt']) fs.writeFileSync(path.join(raw, name), name);
+  const { server, url } = await startReview(root);
+  t.after(() => server.close());
+  const intake = folder => fetch(url + 'intake', { method: 'POST', headers: { origin: new URL(url).origin, 'content-type': 'application/json' }, body: JSON.stringify({ skill: 'video-studio', folder, instructions: '' }) });
+  const picked = await intake(path.join(raw, 'take.mp4'));
+  assert.equal(picked.status, 201);
+  const { id, title } = await picked.json();
+  const brief = JSON.parse(fs.readFileSync(path.join(root, id, 'intake.json'), 'utf8'));
+  assert.equal(title, 'take.mp4');
+  assert.equal(path.basename(brief.rawFile), 'take.mp4');
+  assert.equal(brief.rawFolder, path.dirname(brief.rawFile));
+  assert.equal((await intake(path.join(raw, 'notes.txt'))).status, 400);
+  assert.equal((await intake('relative')).status, 400);
+  assert.equal(Object.hasOwn(JSON.parse(fs.readFileSync(path.join(root, (await (await intake(raw)).json()).id, 'intake.json'), 'utf8')), 'rawFile'), false);
 });

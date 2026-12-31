@@ -31,6 +31,7 @@ export function checkVersion(base,{tag}={}) {
   for(const n of ['README.md','INSTALL.md','ARCHITECTURE.md']) {
     if(!read(n).includes(`**${p.version}**`))throw Error('Current version missing in '+n);
   }
+  if (read('docs/VERSIONING.md').match(/Current source version: \*\*([^*]+)\*\*/)?.[1] !== p.version) throw Error('Current version mismatch in docs/VERSIONING.md');
   const heading=read('CHANGELOG.md').match(/^##\s+(\S+)/m)?.[1];
   if(heading!==p.version)throw Error('Latest changelog entry must match package.json.');
   if(tag&&tag!==`v${p.version}`)throw Error('Tag must match v'+p.version);
@@ -49,6 +50,9 @@ export function versionPlan(base,next) {
     const body=read(n),needle=`**${current}**`;if(!body.includes(needle))throw Error('Resolve current-version documentation drift in '+n);
     outputs[n]=body.replace(needle,`**${next}**`);
   }
+  const guide='docs/VERSIONING.md', marker='Current source version: **'+current+'**';
+  if (!read(guide).includes(marker)) throw Error('Resolve current-version documentation drift in '+guide);
+  outputs[guide]=read(guide).replace(marker,'Current source version: **'+next+'**');
   return {current,next,outputs};
 }
 function main(){

@@ -37,6 +37,9 @@ test('an impossible frame range is refused instead of rendering the whole clip',
 test('the final renderer stays bound to approved transcripts and the preview renderer does not', () => {
   assert.match(final, /previewUnreviewed:\s*false/);
   assert.doesNotMatch(final, /previewUnreviewed:\s*true/);
+  // The one exception is explicit and leaves a pending approval behind.
+  assert.match(final, /forApproval \? \{ approval: 'pending' \}/);
+  assert.doesNotMatch(preview, /forApproval/);
   assert.match(preview, /previewUnreviewed:\s*true/);
   assert.doesNotMatch(preview, /previewUnreviewed:\s*false/);
 });

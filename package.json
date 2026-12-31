@@ -1,11 +1,13 @@
 {
   "name": "kraven-video-studio",
-  "version": "1.2.0",
+  "version": "1.11.2",
   "private": true,
   "description": "AI-assisted video production toolkit. You shoot. AI edits. You approve.",
   "type": "module",
   "packageManager": "pnpm@11.17.0",
   "scripts": {
+    "review:package": "node scripts/review-package.mjs",
+    "review:wait": "node scripts/review-wait.mjs",
     "review": "node scripts/review.mjs",
     "dev": "node scripts/start-studio.mjs",
     "sync:ds": "node scripts/sync-design-system.mjs",
@@ -45,6 +47,7 @@
     "check:licenses": "node scripts/check-licenses.mjs",
     "version:check": "node scripts/version.mjs --check",
     "version:set": "node scripts/version.mjs --set",
+    "test:approval": "node tests/run.mjs --entry tests/final-approval-media.mjs",
     "test:sync": "node tests/run.mjs --entry tests/card-sync-media.mjs",
     "test:studio": "node tests/run.mjs studio",
     "test:storage": "node tests/run.mjs storage",

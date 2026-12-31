@@ -4,11 +4,13 @@
 
 AI-assisted video production toolkit.
 
-Version: **1.2.0** — Windows x64 toolkit with Interactive Review Studio, glass B-roll, reviewed editing and managed render storage.
+Version: **1.11.2** — Windows x64 toolkit with Interactive Review Studio, glass B-roll, reviewed editing and managed render storage.
 
 Local video production with your AI assistant. Turn talking-head recordings into reviewed portrait or landscape videos, subtitles and platform artwork. Includes the source production setup's Kraven minimal visual preset and standalone portrait/landscape B-roll. No external workspace is required.
 
 ## Interactive Review Studio
+
+To edit a raw recording, start the installed studio shell and run `pnpm review`. Open **Projects → New edit**, select a recording and editing style, and add your instructions. Start Claude or Codex. Return to the dashboard twice: first to choose the hook and cover, then to watch the finished video and approve delivery. [Follow the first-edit walkthrough and process flow](docs/REVIEW-STUDIO.md#your-first-edit).
 
 Run `pnpm review` from the studio shell and open the printed local address. [Prepare a review project](docs/REVIEW-STUDIO.md) to audition openings, choose artwork and save an editable revision.
 
@@ -16,7 +18,7 @@ Run `pnpm review` from the studio shell and open the printed local address. [Pre
 
 Read **[INSTALL.md](INSTALL.md)** for the human/AI installation protocol, required tools, preservation rules, verification and upgrades. Source repository: **[kravetech/kraven-video-studio](https://github.com/kravetech/kraven-video-studio)**. Use a reviewed release/tag or full commit. GitHub source downloads are sufficient; a separate installer ZIP is optional.
 
-For Interactive Review Studio, install a reviewed **1.2.0** snapshot using INSTALL.md. Keep the previous installation during verification. The two legacy prompts below install the original 1.0.0 release, which predates the Windows Node shutdown fix.
+For Interactive Review Studio, install a reviewed snapshot using INSTALL.md. Keep the previous installation during verification. The two legacy prompts below install the original 1.0.0 release, which predates the Windows Node shutdown fix.
 
 **Install stable with Claude Code:** copy the [ready-to-use installation prompt](docs/CLAUDE-INSTALL-PROMPT.md) into Claude Code on the Windows computer where you want Studio installed. It obtains the pinned release, installs the required tools and verifies both video orientations. Your own Claude account/access is required; Git is optional.
 
@@ -89,7 +91,7 @@ Read docs/EDITORIAL-REVIEW.md. Run takes:review on the original Whisper JSON and
 
 A horizontal source rendered into a vertical profile also needs docs/FRAMING-REVIEW.md. Run framing:review on the edit before assembly; it measures the face in each selected shot and writes proof frames. Look at the vertical proof frame for every shot: a face-centred crop of a screen recording keeps the webcam and drops what is being demonstrated. Every shot needs a reasoned decision and a truthful visualReview record of that inspection. Assembly applies framingReview/framingDecisions per shot; unresolved shots render on their measured proposal and keep the master a preview. A single reviewed framing.x for the whole source stays valid. The detector proposes where a face is, never what the frame is about.
 
-After the final render, run pacing:review on that encoded video and its captions, with --edit naming the rendered cues. Inspect the whole preview, including camera repositioning, noisy wordless gaps, readability and sound balance. Record truthful visualReview notes and decisions. The package project must name pacingReview/pacingDecisions. Validation and release require current resolved evidence. Never create human approvals on the owner's behalf. Edited timings require rebuilding/transcription/sync review and retimed enhancements, not surgery on an exported file.
+Render the final once with `render:final --for-approval`, then look through that encoded video yourself: frames across the whole video, every card and zoom, caption readability, the ending and the measured sound. Write what you checked, and what you could not, in the editing summary. No decision form is needed; pacing:review stays available as an optional aid. The owner then plays the final and approves the captions, cuts and package together with **Approve and release**. Never create human approvals on the owner's behalf. Edited timings require rebuilding, transcribing the new master, a fresh cut-word check and retimed enhancements, not surgery on an exported file.
 
 Earlier media and review records are historical and remain unchanged. Regenerate editorial evidence for each new job. The scripts do not call a cloud model, automatically judge intent or publish.
 

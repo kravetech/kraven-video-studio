@@ -2,7 +2,7 @@
 
 Part of **Kraven Video Studio** — You shoot. AI edits. You approve.
 
-Two local review stages protect natural delivery. They generate evidence, not cuts or an AI verdict about intent. Claude, another assistant or a person proposes decisions from the surrounding words, audio and preview. Human transcript, sync, cut-listening and final-release approvals remain separate.
+Two local review stages protect natural delivery. They generate evidence, not cuts or an AI verdict about intent. Claude, another assistant or a person proposes decisions from the surrounding words, audio and preview. The owner's single approval of the finished video remains separate from both.
 
 ## 1. Selected takes, before assembly
 
@@ -25,7 +25,7 @@ The owner's standing preference: thinking sounds and dead air do not belong in t
 - **Do not remove a word because of what it is.** In Taglish these are often part of the sentence: "kung **ano yung** folder", "**yung** render cache", "**So,** meron na rin…" linking two steps. Keep a filler when removing it changes the meaning or the grammar, and say why.
 - **Dead air:** tighten wordless gaps to about 0.12 s after the last word and 0.10 s before the next. Keep a longer beat only when it is deliberate (emphasis, a list being counted off), recorded as `keep` with that reason.
 - **Cut only at measured silence.** Every removal starts and ends inside a quiet stretch so cut QC passes. If a filler runs straight into the next word with no boundary, report it rather than cutting mid-speech.
-- **Make it hearable.** List every removal with its time in the preview review page, with the preview on screen, so the owner can hear each one before approving the transcript.
+- **Make it hearable.** List every removal in the editing summary. The dashboard has a play button for each cut, before and after the final render.
 
 Decisions use the exact hash of the current review:
 
@@ -43,7 +43,9 @@ Use `keep`, `shorten`, `remove-restart` or `review`. Every candidate needs one u
 
 Set `takeReview` and `takeDecisions` in the edit JSON. Assembly requires current reviews and complete range coverage before writing a master. Cases marked `review` may remain in a preview master; final rendering and validation reject unresolved cases. Apply accepted changes explicitly to segments; the tool never rewrites an edit or chooses cut boundaries. Whisper offsets can drift or be repaired estimates. Listen and choose acoustic boundaries, then retranscribe the assembled master and run word, cut and sync checks.
 
-## 2. Final pacing, after rendering
+## 2. Final pacing, after rendering (optional)
+
+Looking through the final video is required; this form is not. Record the look-through in the editing summary. Use the tool when you want help finding long gaps or sudden movement. A package that names a pacing review must have a current, resolved one.
 
 Run this on the actual encoded output after captions, cards, zooms and sounds are present:
 
@@ -65,7 +67,7 @@ Pacing decisions have the same format, plus a truthful visual-inspection record:
 }
 ```
 
-Set `pacingReview` and `pacingDecisions` in the package's project JSON. Validation requires the current final video, current captions, the rendered cue file if one exists, resolved candidates and complete visual review. Release requires this validated record and unchanged fingerprints. If pacing needs a cut, edit the source plan, rebuild/retranscribe, review synchronization, retime enhancements, render and review again. Never cut the final file without rebuilding provenance.
+To bind it, set `pacingReview` and `pacingDecisions` in the package's project JSON. Validation then requires the current final video, current captions, the rendered cue file if one exists, resolved candidates and complete visual review. Release then requires this validated record and unchanged fingerprints. If pacing needs a cut, edit the source plan, rebuild/retranscribe, review synchronization, retime enhancements, render and review again. Never cut the final file without rebuilding provenance.
 
 ## 3. Framing, before assembly of a cross-aspect render
 

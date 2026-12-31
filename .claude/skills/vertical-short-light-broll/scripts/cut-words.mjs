@@ -10,7 +10,7 @@
 // says where to look first. It approves nothing and replaces neither cuts:sheet
 // nor listening.
 //
-// Usage: node .claude/skills/vertical-short/scripts/cut-words.mjs <edit.json> <master.cuts.json> <raw.json>
+// Usage: node .claude/skills/vertical-short-light-broll/scripts/cut-words.mjs <edit.json> <master.cuts.json> <raw.json>
 // Exit code: 0 nothing flagged, 1 edges flagged, 2 the check could not run.
 import {readFileSync} from 'node:fs';
 

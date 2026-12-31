@@ -3,9 +3,12 @@ import {renderOptions} from './lib/render-options.mjs';
 // land in raw footage, overwrite an input, or replace a delivered file without
 // --force; the frame rate is read from the master itself (never the 30 fps
 // default); and the composition refuses a transcript whose approval does not
-// match. Checks the result's size, frame rate and duration afterwards.
+// match. With --for-approval, an unapproved transcript and flagged cut edges are
+// recorded as pending instead: the picture is the clean final, and only the
+// owner's Approve and release in Review Studio can deliver it.
+// Checks the result's size, frame rate and duration afterwards.
 //
-// Usage: pnpm render:final <master.mp4> <captions.json> --out "<Edited/Video name>/<Video name>.mp4" [--edit <edit.json>] [--force]
+// Usage: pnpm render:final <master.mp4> <captions.json> --out "<Edited/Video name>/<Video name>.mp4" [--edit <edit.json>] [--for-approval] [--force]
 // Inputs may live in out/sources/ or legacy public/samples/. --frames 0-59 renders a
 // test range only.
 import {launchRenderJob, renderWorkspace} from './lib/render-workspace.mjs';
@@ -29,9 +32,10 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : unde
 const [master, captions] = args.filter((a, i) => !a.startsWith("--") && !args[i - 1]?.startsWith("--"));
 const out = opt("--out");
 if (!master || !captions || !out) {
-  console.error('Usage: pnpm render:final <master.mp4> <captions.json> --out "<Edited/Video name>/<Video name>.mp4" [--edit <edit.json>] [--force]');
+  console.error('Usage: pnpm render:final <master.mp4> <captions.json> --out "<Edited/Video name>/<Video name>.mp4" [--edit <edit.json>] [--for-approval] [--force]');
   process.exit(2);
 }
+const forApproval = args.includes('--for-approval');
 const edit = opt("--edit");
 ensureSafeOutput(out, { sources: [master, captions, edit].filter(Boolean), force: args.includes("--force") });
 ensureSafeOutput(renderRecordPath(out), { sources: [master, captions, edit].filter(Boolean), force: args.includes('--force') });
@@ -48,7 +52,7 @@ const cutsPath=master.replace(/\.mp4$/i,'.cuts.json');
 let cutQc,takeResult,sfxScale;
 if(existsSync(cutsPath)) {
   cutQc=analyzeCuts(cutsPath,{reviewPath:opt('--cut-review')});
-  requireCutQc(cutQc);
+  if(!forApproval)requireCutQc(cutQc);
   const cuts=JSON.parse(readFileSync(cutsPath,'utf8'));
   takeResult=takeForEdit({...cuts,segments:cuts.clips},{final:true});
   sfxScale=effectScaleFromCuts(cuts);
@@ -70,6 +74,7 @@ const inputProps = {
   captionsSrc: workspace.stageFile(path.resolve(captions), 'samples/captions.json'),
   ...(edit ? { calloutsSrc: workspace.stageFile(path.resolve(edit), 'samples/edit.json') } : {}),
   previewUnreviewed: false,
+  ...(forApproval ? { forApproval: true } : {}),
   fps,
   ...(sfxScale === undefined ? {} : { sfxScale }),
 };
@@ -97,6 +102,7 @@ if (!range) {
   const remotionVersion = JSON.parse((await import('node:fs')).readFileSync('package.json', 'utf8')).dependencies.remotion;
   writeFileSync(renderRecordPath(out), JSON.stringify({
     schemaVersion: 1, complete: true, renderedAt: new Date().toISOString(),
+    ...(forApproval ? { approval: 'pending' } : {}),
     inputs, output: snapshotFile(out), master: src,
     tools: { node: process.versions.node, remotion: remotionVersion,
       ffmpeg: spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' }).stdout?.split(/\r?\n/)[0] },

@@ -1,5 +1,72 @@
 # Changelog
 
+## 1.11.2 — Review handoff fixes
+
+- Use patched transitive dependencies for rendering and build tools.
+- Deliver final-approval packages through the dashboard. Hold a final with open change requests until the revised package is prepared.
+- Return queued change notes in order, restore archived briefs from their page and start assistants in the development environment.
+- Enforce the versioning guide's current version in the version checker and setter.
+
+## 1.11.1 — Calmer lists
+
+- Expanding arrows are gone: every option is visible. Long lists show the newest items with **Show all**, and archived projects have their own tab.
+- The theme selector's arrow has proper spacing.
+
+## 1.11.0 — Simpler dashboard
+
+- Projects is the home page, grouped by who acts next. A project shows one step at a time: Choose, then Approve. Breadcrumbs, the separate landing page, Refresh and the date filter are gone.
+- New edit lists recent recordings and starts the assistant in one step. A single video can be picked as well as a folder.
+- The finished video's captions and cuts are one list. **Ask for a change** sends a timed note to the assistant.
+- `pnpm review:wait` tells the assistant when the owner has saved, asked for a change or released.
+- Pages update themselves, keep unsaved choices and have links that survive a reload. Projects can be archived.
+
+## 1.10.0 — Two owner stops
+
+- One approval of the finished video covers captions, cuts, cover, post and package. `render:final --for-approval` renders the clean final once; only **Approve and release** in Review Studio can deliver it.
+- The final panel plays each cut and shows the caption lines and post copy. The separate preview page, chat approval, per-edge sign-off and required pacing form are gone.
+- Saving unchanged choices keeps the current revision and a prepared final package. Changing them warns first.
+- Raw-voice studios skip the noise assessment. Review cards are rendered in the chosen look only.
+
+## 1.9.1 — Vertical review format
+
+- Vertical short review media defaults to 720×1280 at 24 fps. Optional matching card proxies preserve saved revision identity.
+
+## 1.9.0 — Continuous review previews
+
+- Play prepared full-resolution hook and body encodes without seeking at each cut. Hook, cover and card choices remain interactive.
+
+## 1.8.1 — Review playback
+
+- Preload upcoming card footage, reduce repeated seeks, and play the edit’s timed card and standalone effects alongside source dialogue.
+
+## 1.8.0 — Chat-to-dashboard review and release
+
+- Claude and Codex open the project for owner review and final release. Review Studio can play a prepared final package and promote it through the existing release checks.
+
+## 1.7.1 — Dashboard navigation fix
+
+- Keep the dashboard mounted when switching between Projects and the edit form in supported browsers. Apply the saved theme before the page body is displayed.
+
+## 1.7.0 — Project breadcrumbs
+
+- Return directly to the edit landing page from Projects, a selected review or a reopened brief. Use the Projects breadcrumb to return to the list.
+
+## 1.6.0 — Project search and calendar filter
+
+- Search Projects by name or ID and filter by the local last-updated date. The KVS wordmark returns to the edit form.
+
+## 1.5.0 — Projects and delivery folders
+
+- Open Projects from the KVS navigation. New edit uses compact selectors and accepts a final edited folder for approved delivery in Claude or Codex.
+
+## 1.4.0 — Guided edit intake
+
+- Select the skill, paste a raw folder and add editing instructions in the dashboard. Save a local brief and launch it in Claude or Codex. The light-glass vertical skill is now named vertical-short-light-broll.
+
+## 1.3.0 — Local dashboard update
+
+- Apply Kraven branding and offline Geist typography. Add System, Light and Dark preferences, cover thumbnails and a raw-folder workflow for project skills.
+
 ## 1.2.0 — Interactive Review Studio
 
 - Run the local project dashboard with `pnpm review`. Audition hooks, select covers, switch glass styles, correct transcript words, seek cuts and effects and compare revisions. Each save regenerates a draft edit, artwork and timed captions. Existing human approvals are required for delivery.

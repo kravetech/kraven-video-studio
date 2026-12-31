@@ -8,7 +8,7 @@
 //   🔗 Join our community: <Discord link, never changed>
 //   the configured primary hashtag plus 2-4 topic hashtags
 //
-// Usage: node scripts/make-post.mjs <edit.json> <captions.json> --out "<package>/<Video name> - post.txt" [--force] [--unreviewed]
+// Usage: node scripts/make-post.mjs <edit.json> <captions.json> --out "<package>/<Video name> - post.txt" [--force] [--unreviewed | --for-approval]
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { REVIEW_MESSAGES, reviewState } from "../src/captions/review.ts";
 import { ensureSafeOutput } from "./lib/guard.mjs";
@@ -21,14 +21,15 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : unde
 const [editPath, capPath] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out");
 let out = opt("--out");
 if (!editPath || !capPath || !out) {
-  console.error('Usage: node scripts/make-post.mjs <edit.json> <captions.json> --out "<package>/<Video name> - post.txt" [--force] [--unreviewed]');
+  console.error('Usage: node scripts/make-post.mjs <edit.json> <captions.json> --out "<package>/<Video name> - post.txt" [--force] [--unreviewed | --for-approval]');
   process.exit(1);
 }
 
-// The post quotes the video, so it needs the approved text. Timing does not
+// The post quotes the video, so it needs the approved text, or (--for-approval)
+// a package whose text the owner approves in Review Studio. Timing does not
 // matter here, so a re-cut awaiting a sync check is fine.
 const state = await reviewState(JSON.parse(readFileSync(capPath, "utf8")));
-if (state !== "approved" && state !== "timing-changed") {
+if (state !== "approved" && state !== "timing-changed" && !flag("--for-approval")) {
   if (!flag("--unreviewed")) throw new Error(`${capPath}: ${REVIEW_MESSAGES[state]} The post must come from the approved transcript.`);
   out = out.replace(/(\.\w+)$/, "-UNREVIEWED$1");
 }
